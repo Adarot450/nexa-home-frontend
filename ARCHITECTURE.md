@@ -26,7 +26,7 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, NotFoundPage)
+                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, EnergyPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -41,10 +41,11 @@ src/
                         GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
                         components/history: CommandTable; components/automations: RuleList, RuleSummary,
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
-                        ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList)
+                        ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
+                        components/energy: PolicyCards, CompareCard, TopConsumers, DailyChart)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
                         useNotifications.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
@@ -58,6 +59,8 @@ src/
                         When / If / Then phrases, rule-run figures),
                         alerts.js (pure helpers for the Alerts center and notifications: filters, counts, icons,
                         times, device locations),
+                        energy.js (pure helpers for the Energy page: policy order and effects, savings, live top
+                        consumers, Away's device count, chart axes and day totals),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js)
@@ -211,9 +214,10 @@ Rules:
 | `/automations` | private | `RootLayout` → `AutomationsPage` |
 | `/automations/new`, `/automations/:ruleId` | private | `RootLayout` → `RuleEditorPage` |
 | `/alerts` | private | `RootLayout` → `AlertsPage` |
+| `/energy` | private | `RootLayout` → `EnergyPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Energy, Household settings and
+The design also has Households, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
@@ -449,6 +453,38 @@ backend has no password reset (see Known gaps).
   takes no body), the exact escalation time and recipients (the 30 s window is backend config), the
   design's non-alert notifications (guest access changes, invites: the backend only notifies on
   critical alerts) and its "All households / Unread" tags in the popover.
+
+## Energy (`/energy`)
+
+- Built from the design's *Energy* artboard. Owners and members only (every `/energy` endpoint is
+  403 for guests; they get a short message, as on Scenes, and nothing is loaded for them).
+- Data: `useEnergyData` loads the policy (`GET /energy/policy`), every policy's estimate
+  (`GET /energy/compare`), the last 90 days (`GET /energy/daily?days=90`, the API's maximum) and
+  `/floors`, in parallel. The 7 / 30 / 90-day range and the kWh / EGP unit are page state, not in the
+  URL; shorter ranges are cut from the 90 days on the client.
+- Policy cards: one per `available` policy, in the design's order (Comfort, Eco, Away). The active
+  one is outlined with its estimated day; the others show "SAVES n%" against Comfort (from compare)
+  and a Switch button (`PUT /energy/policy`, through `useHomeAction`; one undoable command). What
+  each does comes from the API contract; Away's "N devices on now would turn off" mirrors
+  `AwayPolicy` (lights, ACs and plugs that are ONLINE, except a plug whose name contains "fridge").
+- Policies only turn devices off (Away); Comfort and Eco only change settings and never turn anything
+  on, so leaving Away leaves devices off (backend behaviour, kept on purpose). The page says so under
+  the Energy policy heading.
+- Compare: bars and a table from `/energy/compare`. The backend counts only working devices (ONLINE
+  or OFF, kept on purpose), so when some lights, ACs or plugs are FAULT or OFFLINE the card says how
+  many aren't counted (`uncountedCount`). Its estimates use the devices' rated load, not
+  the last 30 days as the design's caption says, so the caption says so.
+- Top 5 right now: computed from the live device tree (`topConsumers`), the same ranking as
+  `GET /energy/top-consumers`, so it updates with every reading push without refetching. Device
+  names link to Device detail.
+- Daily consumption: HTML bars (not SVG, so rounded ends don't stretch), today's bar lighter, a
+  dashed line at Comfort's estimated day, a hover tooltip per day and a screen-reader table. The
+  average leaves out today. kWh show two decimals below 10 (`formatKwh`).
+- Live: reading pushes patch the device tree; a device push (which may be someone else switching
+  policy) or a reconnect refetches everything.
+- Left out on purpose (no data): the tariff in the subtitle (not in the API; working it back from the
+  rounded estimates was visibly wrong), "since 18:05" on the active policy (no switch time), and
+  "Rules still run, alerts still notify" on Away (not in the contract).
 
 ## Known gaps / open decisions
 

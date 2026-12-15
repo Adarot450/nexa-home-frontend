@@ -3,6 +3,7 @@ import {
   alertsSchema,
   commandsSchema,
   dailyEnergySchema,
+  energyCompareSchema,
   deviceHistorySchema,
   deviceSchema,
   energyPolicySchema,
@@ -83,6 +84,10 @@ export function fetchDailyEnergy(token, homeId, days, { signal } = {}) {
   })
 }
 
+export function fetchEnergyCompare(token, homeId, { signal } = {}) {
+  return apiRequest(`${home(homeId)}/energy/compare`, { token, signal, schema: energyCompareSchema })
+}
+
 // Actions
 export function acknowledgeAlert(token, homeId, alertId) {
   return apiRequest(`${home(homeId)}/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
@@ -143,6 +148,16 @@ export function turnOnArea(token, homeId, areaId) {
   return apiRequest(`${home(homeId)}/areas/${encodeURIComponent(areaId)}/on`, {
     method: 'POST',
     token,
+  })
+}
+
+// Applies the policy to the devices as one undoable command (FAULT/OFFLINE devices are skipped).
+export function setEnergyPolicy(token, homeId, policy) {
+  return apiRequest(`${home(homeId)}/energy/policy`, {
+    method: 'PUT',
+    body: { policy },
+    token,
+    schema: energyPolicySchema,
   })
 }
 
