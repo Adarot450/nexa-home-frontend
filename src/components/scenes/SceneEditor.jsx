@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { emptyStep, formSnapshot, stepFromDto, toSceneRequest } from '../../lib/scenes.js'
 import { detailsToFieldErrors, toFieldErrors } from '../../schemas/api.js'
 import { sceneFormSchema, stepErrors } from '../../schemas/scenes.js'
+import ConfirmDelete from '../ui/ConfirmDelete.jsx'
 import FormAlert from '../ui/FormAlert.jsx'
 import Icon from '../ui/Icon.jsx'
 import TextField from '../ui/TextField.jsx'
@@ -27,29 +28,6 @@ function missingDevices(steps, devices) {
     if (step.deviceId && !devices.has(step.deviceId)) errors[i] = 'Remove this step: its device no longer exists.'
   })
   return errors
-}
-
-function DeleteControl({ name, busy, onDelete }) {
-  const [confirming, setConfirming] = useState(false)
-  if (!confirming) {
-    return (
-      <button type="button" className={buttonClass({ variant: 'danger', size: 'sm' })} onClick={() => setConfirming(true)}>
-        <Icon name="trash" size={14} />
-        Delete
-      </button>
-    )
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm delete">
-      <span className="text-small font-medium">Delete {name}?</span>
-      <button type="button" className={buttonClass({ size: 'sm' })} onClick={() => setConfirming(false)}>
-        Keep
-      </button>
-      <button type="button" className={buttonClass({ variant: 'dangerSolid', size: 'sm' })} disabled={busy} onClick={onDelete}>
-        Delete scene
-      </button>
-    </div>
-  )
 }
 
 export default function SceneEditor({ scene, devices, groups, busy, onSave, onDelete, onRun, onCancel }) {
@@ -110,7 +88,7 @@ export default function SceneEditor({ scene, devices, groups, busy, onSave, onDe
         </div>
         {scene && (
           <div className="flex flex-wrap items-center gap-2">
-            <DeleteControl name={scene.name} busy={busy} onDelete={onDelete} />
+            <ConfirmDelete name={scene.name} noun="scene" busy={busy} onDelete={onDelete} />
             <button
               type="button"
               className={buttonClass({ size: 'sm' })}

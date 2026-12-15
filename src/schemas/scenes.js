@@ -9,7 +9,7 @@ import { SETPOINT } from '../lib/devices.js'
 
 const deviceId = z.string().min(1, { error: 'Pick a device.' })
 
-const stepSchema = z.discriminatedUnion('op', [
+export const stepSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('ON'), deviceId }),
   z.object({ op: z.literal('OFF'), deviceId }),
   z.object({

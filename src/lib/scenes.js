@@ -16,7 +16,7 @@ export const OP_LABEL = {
   SET_SETPOINT: 'Set setpoint',
 }
 
-const SETTING_KEY = { SET_BRIGHTNESS: 'brightness', SET_SETPOINT: 'setpoint' }
+export const SETTING_KEY = { SET_BRIGHTNESS: 'brightness', SET_SETPOINT: 'setpoint' }
 const OP_FOR_KEY = { brightness: 'SET_BRIGHTNESS', setpoint: 'SET_SETPOINT' }
 const DEFAULT_VALUE = { SET_BRIGHTNESS: 50, SET_SETPOINT: 24 }
 
