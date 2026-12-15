@@ -27,7 +27,7 @@ src/
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
                         RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, EnergyPage,
-                        HouseholdPage, NotFoundPage)
+                        HouseholdPage, SubscriptionsPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -44,10 +44,12 @@ src/
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
                         ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
                         components/energy: PolicyCards, CompareCard, TopConsumers, DailyChart;
-                        components/household: MembersCard, InviteForm, GuestPermissionsCard, GeneralCard, DangerZone)
+                        components/household: MembersCard, InviteForm, GuestPermissionsCard, GeneralCard, DangerZone;
+                        components/subscriptions: SubscriptionGroup, SubscriptionRow)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useSubscriptionsData.js, useHomeAction.js, useHomeFeed.js,
+                        useFollowFeed.js, useLiveFloors.js,
                         useNotifications.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
@@ -66,6 +68,7 @@ src/
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js,
                         household.js (current household id, and the Household settings API calls),
                         members.js (pure helpers for Household settings: access lines, guest permissions ↔ form),
+                        subscriptions.js (pure helpers for My subscriptions: groups by household, row values, live merges),
                         roles.js,
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js, household.js)
@@ -221,9 +224,10 @@ Rules:
 | `/alerts` | private | `RootLayout` → `AlertsPage` |
 | `/energy` | private | `RootLayout` → `EnergyPage` |
 | `/household` | private | `RootLayout` → `HouseholdPage` |
+| `/subscriptions` | private | `RootLayout` → `SubscriptionsPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households and Subscriptions. Neither is built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
+The design also has a Households screen. It isn't built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
 backend has no password reset (see Known gaps).
@@ -520,6 +524,34 @@ backend has no password reset (see Known gaps).
   invites, only direct adds), the time zone row (always Cairo, backend-wide) and the currency/tariff
   row (not in the API), and the design's exact rule/scene counts in the Delete text (not loaded here;
   the text names them without numbers).
+
+## My subscriptions (`/subscriptions`)
+
+- Built from the design's *My subscriptions* artboard. Any member, guests included (following a
+  device only needs membership). Not tied to the current household: it lists the user's own
+  subscriptions across **every** household, grouped by household in `/me` order, each with the
+  user's role there.
+- Data: `useSubscriptionsData` loads `GET /subscriptions`, then `/floors` of each household the user
+  follows devices in and still belongs to (names, kinds, statuses, current readings). It is its own
+  hook, not `useHouseholdData`, because it isn't keyed by one household.
+- One row per subscription. A subscription with no metric (what Device detail's Follow creates)
+  shows every value the device reports (power for non-sensors, then temperature, humidity,
+  motion, battery); one with a metric shows that value. FAULT and OFFLINE show the badge and the
+  backend's status message; OFFLINE shows no values. A deleted device shows "Removed device", and
+  subscriptions in a household the user has left (the backend keeps them but stops pushing) go in a
+  last "Households you’ve left" group. Every row has Unfollow (`DELETE /subscriptions/{id}`).
+- The device name links to Device detail only for the current household (that page looks devices
+  up there).
+- **Live:** the page opens its own STOMP connection (`useFollowFeed` → `connectFollowFeed` in
+  `lib/liveFeed.js`), because the shell's feed covers only the current household. It subscribes to
+  `/topic/users/{userId}/readings` (readings of followed devices, from every household) and to
+  `/topic/homes/{id}/devices` of each followed household (status changes). "Updated HH:MM:SS" is the
+  time of the last pushed reading. A reconnect, or a pushed followed device the page hasn't loaded,
+  refetches. The connection code is shared with the home feed (`connectTopics`).
+- Left out on purpose (no data): the sparklines and motion bars (no reading-history endpoint),
+  "since 21:41" fault times (not in `DeviceDto`), and the design's footnote that followed devices
+  notify you about status changes (the backend only pushes readings to followers; notifications
+  are for critical alerts).
 
 ## Known gaps / open decisions
 

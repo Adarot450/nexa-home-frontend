@@ -1,13 +1,14 @@
 import { Client } from '@stomp/stompjs'
 import { alertSchema, deviceSchema, sensorReadingSchema } from '../schemas/home.js'
 
-// Live pushes for one home over STOMP (plain WebSocket, no SockJS), from the backend's
-// /topic/homes/{homeId}/devices, /readings and /alerts topics.
+// Live pushes over STOMP (plain WebSocket, no SockJS). connectHomeFeed() is one home's
+// /topic/homes/{homeId}/devices, /readings and /alerts topics; connectFollowFeed() is
+// My subscriptions' feed (see below).
 //
-// connectHomeFeed() connects at once, reconnects by itself, and returns a disconnect function.
+// Each connects at once, reconnects by itself, and returns a disconnect function.
 // `onEvent` gets:
 //   { type: 'device', device }       a DeviceDto after any device change
-//   { type: 'reading', reading }     a sensor reading ({ deviceId, metric, value })
+//   { type: 'reading', reading }     a sensor reading ({ deviceId, metric, value, homeId?, timestamp? })
 //   { type: 'alert', alert }         an AlertDto when raised, escalated or resolved
 //   { type: 'reconnected' }          back after a drop: pushes may have been missed, so refetch
 // `onStatus` gets 'connecting' | 'live' | 'reconnecting'.
@@ -17,7 +18,7 @@ export const WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws'
 
 const RECONNECT_DELAY_MS = 3000
 
-const TOPICS = [
+const HOME_TOPICS = [
   { channel: 'devices', schema: deviceSchema, toEvent: (device) => ({ type: 'device', device }) },
   { channel: 'readings', schema: sensorReadingSchema, toEvent: (reading) => ({ type: 'reading', reading }) },
   { channel: 'alerts', schema: alertSchema, toEvent: (alert) => ({ type: 'alert', alert }) },
@@ -32,7 +33,9 @@ function parseBody(body, schema) {
   }
 }
 
-export function connectHomeFeed(homeId, token, { onEvent, onStatus }) {
+// One STOMP connection subscribed to `topics` ([{ destination, schema, toEvent }]).
+// Shared by the home feed and the followed-devices feed; same events and statuses.
+function connectTopics(topics, token, { onEvent, onStatus }) {
   let status = 'connecting'
   let connectedBefore = false
   let closed = false
@@ -51,8 +54,8 @@ export function connectHomeFeed(homeId, token, { onEvent, onStatus }) {
     heartbeatIncoming: 10_000,
     heartbeatOutgoing: 10_000,
     onConnect: () => {
-      for (const { channel, schema, toEvent } of TOPICS) {
-        client.subscribe(`/topic/homes/${homeId}/${channel}`, (message) => {
+      for (const { destination, schema, toEvent } of topics) {
+        client.subscribe(destination, (message) => {
           const payload = parseBody(message.body, schema)
           if (payload && !closed) onEvent(toEvent(payload))
         })
@@ -69,6 +72,33 @@ export function connectHomeFeed(homeId, token, { onEvent, onStatus }) {
     closed = true
     client.deactivate()
   }
+}
+
+export function connectHomeFeed(homeId, token, handlers) {
+  const topics = HOME_TOPICS.map(({ channel, ...topic }) => ({
+    ...topic,
+    destination: `/topic/homes/${homeId}/${channel}`,
+  }))
+  return connectTopics(topics, token, handlers)
+}
+
+// My subscriptions: the readings of the devices this user follows, from every household
+// (/topic/users/{userId}/readings), plus device status changes of each household in `homeIds`.
+// Same events as the home feed, without alerts.
+export function connectFollowFeed(userId, homeIds, token, handlers) {
+  const topics = [
+    {
+      destination: `/topic/users/${userId}/readings`,
+      schema: sensorReadingSchema,
+      toEvent: (reading) => ({ type: 'reading', reading }),
+    },
+    ...homeIds.map((homeId) => ({
+      destination: `/topic/homes/${homeId}/devices`,
+      schema: deviceSchema,
+      toEvent: (device) => ({ type: 'device', device }),
+    })),
+  ]
+  return connectTopics(topics, token, handlers)
 }
 
 // A tiny pub/sub that pages listen on (via useLiveEvents). The app shell keeps one for the

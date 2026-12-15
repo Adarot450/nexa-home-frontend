@@ -226,11 +226,14 @@ export const householdSummarySchema = z.object({
   memberCount: z.number(),
 })
 
-// Pushed on /topic/homes/{homeId}/readings, about every 5 s per device.
+// Pushed on /topic/homes/{homeId}/readings (about every 5 s per device), and on
+// /topic/users/{userId}/readings for the devices that user follows.
 export const sensorReadingSchema = z.object({
   deviceId: z.string(),
   metric: z.string(),
   value: z.number(),
+  homeId: z.string().optional(),
+  timestamp: z.string().optional(),
 })
 
 // GET /vendors → which device kinds each vendor makes (for the Add device modal).
