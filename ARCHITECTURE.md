@@ -26,7 +26,8 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, EnergyPage, NotFoundPage)
+                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, EnergyPage,
+                        HouseholdPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -42,10 +43,11 @@ src/
                         components/history: CommandTable; components/automations: RuleList, RuleSummary,
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
                         ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
-                        components/energy: PolicyCards, CompareCard, TopConsumers, DailyChart)
+                        components/energy: PolicyCards, CompareCard, TopConsumers, DailyChart;
+                        components/household: MembersCard, InviteForm, GuestPermissionsCard, GeneralCard, DangerZone)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
                         useNotifications.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
@@ -61,9 +63,12 @@ src/
                         times, device locations),
                         energy.js (pure helpers for the Energy page: policy order and effects, savings, live top
                         consumers, Away's device count, chart axes and day totals),
-                        liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
+                        liveUpdates.js (pure merges of live pushes into REST data), theme.js,
+                        household.js (current household id, and the Household settings API calls),
+                        members.js (pure helpers for Household settings: access lines, guest permissions ↔ form),
+                        roles.js,
                         initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js)
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js, household.js)
 ```
 
 Rules:
@@ -215,10 +220,10 @@ Rules:
 | `/automations/new`, `/automations/:ruleId` | private | `RootLayout` → `RuleEditorPage` |
 | `/alerts` | private | `RootLayout` → `AlertsPage` |
 | `/energy` | private | `RootLayout` → `EnergyPage` |
+| `/household` | private | `RootLayout` → `HouseholdPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Household settings and
-Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
+The design also has Households and Subscriptions. Neither is built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
 backend has no password reset (see Known gaps).
@@ -485,6 +490,36 @@ backend has no password reset (see Known gaps).
 - Left out on purpose (no data): the tariff in the subtitle (not in the API; working it back from the
   rounded estimates was visibly wrong), "since 18:05" on the active policy (no switch time), and
   "Rules still run, alerts still notify" on Away (not in the contract).
+
+## Household settings (`/household`)
+
+- Built from the design's *Household settings & members* artboard. Owners change everything;
+  members see the members, roles, access and name read-only (`GET /households/{id}` is open to any
+  member); guests get a short message (the sidebar hides the page from them) and nothing is loaded.
+- Data: `useHouseholdSettingsData` loads `GET /households/{id}` (members, each with `email` and, for
+  guests, `permissions`) and `/floors` (rooms and devices for the permissions form, and the device
+  count for Delete) in parallel. A device push or a reconnect refetches.
+- Every change also revalidates the root loader (`/auth/me`), since the household's name, member
+  count and the user's own role live there (top bar, sidebar). Leaving the household (removing
+  yourself) or deleting it goes to `/`, where `RootLayout` picks the next household.
+- Members: role is a select per row (`PATCH …/members/{uid}/role`), the trash button has an inline
+  confirm (`DELETE …/members/{uid}`); the only owner's trash button is disabled. The backend's
+  `LAST_OWNER` refusal shows above the table with its code, as in the design; other failures are a
+  toast (`useHomeAction`).
+- Invite by email (`POST …/members`, email + role): the backend adds an **existing account**
+  straight away, so there are no pending invites. `NOT_FOUND` and `ALREADY_MEMBER` show under the
+  email field. A new guest starts with no rooms and becomes the guest being edited.
+- Guest permissions: one guest at a time (the first, or the one whose Access cell was clicked).
+  Rooms, optional devices in those rooms (devices of unticked rooms aren't sent), days (Java
+  `DayOfWeek` names, none = every day) and a time window (both times or neither,
+  `guestPermissionsFormSchema`), with a plain-language summary. The form is keyed by the saved
+  permissions, sorted (`permissionsKey`), because the backend returns them as sets in any order.
+- General: rename (`PATCH /households/{id}`, 1–80 characters as `RenameHouseholdRequest`).
+  Danger zone: Delete (`DELETE /households/{id}`) after typing the household's name.
+- Left out on purpose (no data or endpoint): pending invites with Resend / Cancel (the backend has no
+  invites, only direct adds), the time zone row (always Cairo, backend-wide) and the currency/tariff
+  row (not in the API), and the design's exact rule/scene counts in the Delete text (not loaded here;
+  the text names them without numbers).
 
 ## Known gaps / open decisions
 

@@ -189,26 +189,41 @@ export const ruleRunsSchema = z.array(
   }),
 )
 
-// GET /households/{id}: `permissions` is set for guests only.
+export const roleSchema = z.enum(['OWNER', 'MEMBER', 'GUEST'])
+
+// A guest's access. `days` are Java DayOfWeek names (empty = every day); `from`/`to` are HH:mm,
+// both null = all day.
+export const guestPermissionsSchema = z.object({
+  roomIds: z.array(z.string()),
+  deviceIds: z.array(z.string()),
+  days: z.array(z.string()),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+})
+
+// GET /households/{id} members, and the response of invite / role / permission changes.
+// `permissions` is set for guests only.
+export const memberSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  email: z.string().optional(),
+  role: roleSchema,
+  permissions: guestPermissionsSchema.nullable(),
+})
+
+// GET /households/{id}
 export const householdDetailSchema = z.object({
   id: householdIdSchema,
   name: z.string(),
-  members: z.array(
-    z.object({
-      userId: z.string(),
-      name: z.string(),
-      role: z.enum(['OWNER', 'MEMBER', 'GUEST']),
-      permissions: z
-        .object({
-          roomIds: z.array(z.string()),
-          deviceIds: z.array(z.string()),
-          days: z.array(z.string()),
-          from: z.string().nullable(),
-          to: z.string().nullable(),
-        })
-        .nullable(),
-    }),
-  ),
+  members: z.array(memberSchema),
+})
+
+// PATCH /households/{id} → { id, name, myRole, memberCount }
+export const householdSummarySchema = z.object({
+  id: householdIdSchema,
+  name: z.string(),
+  myRole: roleSchema,
+  memberCount: z.number(),
 })
 
 // Pushed on /topic/homes/{homeId}/readings, about every 5 s per device.
