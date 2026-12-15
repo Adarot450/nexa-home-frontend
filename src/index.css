@@ -24,6 +24,12 @@
   --online-soft: #dbf1e2;
   --fault: #c11d1d;
   --fault-soft: #fde6e4;
+  --owner: #6a2bd4;
+  --owner-soft: #eee6fd;
+  --member: #1d5bc9;
+  --member-soft: #e2ebfc;
+  --guest: #865600;
+  --guest-soft: #fbf0d8;
   --e-1: 0 1px 2px rgba(16, 24, 32, 0.06), 0 1px 1px rgba(16, 24, 32, 0.04);
   --e-2: 0 4px 14px rgba(16, 24, 32, 0.08), 0 1px 3px rgba(16, 24, 32, 0.06);
   --e-3: 0 18px 48px rgba(16, 24, 32, 0.18), 0 4px 12px rgba(16, 24, 32, 0.08);
@@ -50,6 +56,12 @@
   --online-soft: #122f1d;
   --fault: #ff7b72;
   --fault-soft: #3b1716;
+  --owner: #bb98fa;
+  --owner-soft: #2a1f46;
+  --member: #73a9ff;
+  --member-soft: #14264a;
+  --guest: #ebbb5c;
+  --guest-soft: #382b10;
   --e-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --e-2: 0 6px 18px rgba(0, 0, 0, 0.45);
   --e-3: 0 22px 60px rgba(0, 0, 0, 0.6);
@@ -76,6 +88,12 @@
   --color-online-soft: var(--online-soft);
   --color-fault: var(--fault);
   --color-fault-soft: var(--fault-soft);
+  --color-owner: var(--owner);
+  --color-owner-soft: var(--owner-soft);
+  --color-member: var(--member);
+  --color-member-soft: var(--member-soft);
+  --color-guest: var(--guest);
+  --color-guest-soft: var(--guest-soft);
 
   --shadow-e1: var(--e-1);
   --shadow-e2: var(--e-2);
@@ -92,6 +110,9 @@
   --text-control: 13.5px;
 
   --radius-input: 10px;
+
+  /* App shell: below this the sidebar collapses to an icon rail (design: 1100px = 68.75rem; rem so it sorts after sm/md) */
+  --breakpoint-wide: 68.75rem;
 
   /* Dark brand panel on the auth screens (same in light and dark mode) */
   --color-hero: #0e1a18;

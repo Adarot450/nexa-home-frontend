@@ -41,12 +41,14 @@ export const authResponseSchema = z.object({
   user: userSchema,
 })
 
+export const householdIdSchema = z.string().min(1)
+
 // GET /auth/me → { user, households }
 export const meResponseSchema = z.object({
   user: userSchema,
   households: z.array(
     z.object({
-      id: z.string(),
+      id: householdIdSchema,
       name: z.string(),
       myRole: z.enum(['OWNER', 'MEMBER', 'GUEST']),
       memberCount: z.number().int(),

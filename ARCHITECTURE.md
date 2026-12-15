@@ -25,12 +25,17 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell)
   pages/                One component per route (LoginPage, RegisterPage, HomePage, NotFoundPage)
-  components/ui/        Generic controls from the design's Core components (TextField, SubmitButton, FormAlert)
+  components/ui/        Generic controls from the design's Core components (TextField, SubmitButton, FormAlert,
+                        Icon, Avatar, RoleBadge)
+  components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
+                        (used by RootLayout)
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
   components/<area>/    UI for one feature area (components/auth: AuthLayout, AuthHero, AuthSwitchLink, PasswordStrength)
   routes/               Route loaders and guards (authLoaders.js)
-  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js)
+  hooks/                Shared React hooks (useDismiss.js)
+  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), theme.js, household.js,
+                        roles.js, initials.js, passwordStrength.js
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js)
 ```
 
 Rules:
@@ -41,6 +46,41 @@ Rules:
 - Auth pages render inside `AuthLayout` (hero + card with title, subtitle, footer) and link to each
   other with `AuthSwitchLink`, which keeps the query string so `?redirectTo=` survives the switch.
 - Generic controls go in `components/ui/` so any form can use them; don't put them in a feature folder.
+
+## App shell (RootLayout)
+
+- `RootLayout` = `Sidebar` (left) + `Topbar` + `<main>` with the page (`<Outlet />`), from the design's
+  *Sidebar* and *Top bar* components. It reads `{ user, households }` from the root loader and passes
+  props down; the shell components don't read loader data themselves.
+- Responsive, as in the design: ≥1100px (`wide:` breakpoint) a 248px sidebar with labels;
+  640–1100px a 76px icon rail; <640px the nav becomes a horizontal scrolling strip above the page.
+  The sidebar is sticky (full viewport height) from 640px up.
+- Page content sits in `<main>`: max 1360px wide, 28/32/48px padding (24px below 1100px), 24px gap
+  between sections. Pages render their sections directly; they don't add their own outer padding.
+- Nav links use `NavLink`, so the active item comes from the URL. Routes for most items don't exist
+  yet; they show `NotFoundPage` inside the shell until built.
+- Role rules in the sidebar: a GUEST doesn't see Energy / Household and sees Scenes / Automations
+  locked. With no household yet, nothing is hidden or locked.
+- **Current household:** the top bar's household chip (`HouseholdMenu`) opens a "Switch household"
+  popover listing every household from `/me` (name, member count, role, a check on the current one)
+  and a "Create household" link to `/households` (not built yet). Picking one makes it current.
+  - Only its **id** is saved, in `localStorage` (`nexa.household`, checked with `householdIdSchema`)
+    so it survives reloads (`lib/household.js`). The household itself always comes from `/me`.
+  - `RootLayout` works out the current household on every render: the picked id, else the saved
+    one, else the first. A saved id the user no longer belongs to falls back to the first.
+  - Pages read it with `useOutletContext().household` (undefined when the user has none). The
+    sidebar's role rules use its `myRole`.
+  - With no households the chip is a "Create or join a household" link instead.
+- Popovers (household switcher, account menu) close on an outside click or Escape via
+  `hooks/useDismiss.js`.
+- Top bar: household switcher, local date/time (≥1100px), theme toggle, notifications link (`/alerts`)
+  and the account menu (name, email, Sign out → `clearSession()` + redirect to `/login`).
+  Left out on purpose until the data exists (no invented numbers): the "Live · synced" connection
+  pill (needs the WebSocket client), the bell's unread count and the sidebar's open-alerts count.
+- Icons: `components/ui/Icon.jsx` holds the design's stroke icons as inline SVG
+  (`<Icon name="bell" />`). Add icons there as screens need them.
+- Dark mode: `lib/theme.js`. The choice is saved in `localStorage` (`nexa.theme`, checked with
+  `themeSchema`); without one, the OS setting is used. `main.jsx` applies it before the first render.
 
 ## Backend contract
 
@@ -70,6 +110,8 @@ Rules:
   restarts until the token expires. There is no "keep me signed in" option (removed on
   purpose; the login form has no checkbox). User details are never stored. They come from `/auth/me` on each check, so they can't go
   stale and no personal data sits in the browser. Logging out = `clearSession()`.
+  (Besides the token, `localStorage` holds two UI preferences: `nexa.theme` and the
+  current household's id `nexa.household`. Neither is personal data.)
 - Route protection (`src/routes/authLoaders.js`):
   - Every route under the `root` route (the `RootLayout` shell) is private.
     `requireAuthLoader` checks the token with `GET /auth/me`.
@@ -115,8 +157,10 @@ Rules:
   that isn't a token, add the token to `index.css` first. Remaining one-off arbitrary values
   (e.g. `text-[40px]` display type) should become tokens when they repeat.
 - Fonts are loaded from Google Fonts in `index.html`.
-- Not yet ported from the design: the rest of the tokens (status, severity, roles, info,
-  warning) and the icon set. Add them as screens need them.
+- Role colours `owner`, `member`, `guest` (+ `-soft`) are tokens; `ROLE_TINT` in `lib/roles.js` maps a
+  role to its classes. Breakpoint `wide:` = 1100px (in rem so it sorts after `sm`/`md`).
+- Not yet ported from the design: the rest of the tokens (status, severity, info, warning).
+  Add them as screens need them.
 
 ## Routes
 
