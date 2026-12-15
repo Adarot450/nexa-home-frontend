@@ -1,1 +1,121 @@
 @import 'tailwindcss';
+
+/* Nexa Home design tokens (from the Nexa Home design canvas → Design system › Tokens).
+   Raw values live in CSS variables so `.dark` can swap them; @theme inline exposes
+   them to Tailwind as utilities (bg-surface, text-ink, border-border-strong, …). */
+:root {
+  --bg: #f3f4f1;
+  --surface: #ffffff;
+  --surface-2: #f0f2ee;
+  --surface-3: #e7eae4;
+  --border: #e0e3dc;
+  --border-strong: #c6cbc2;
+  --ink: #13171c;
+  --ink-2: #39414b;
+  --muted: #5a636e;
+  --faint: #8a929c;
+  --accent: #0e7a69;
+  --accent-hover: #0a6557;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcf0ea;
+  --energy: #a45200;
+  --energy-soft: #fcefdd;
+  --online: #157a3a;
+  --online-soft: #dbf1e2;
+  --fault: #c11d1d;
+  --fault-soft: #fde6e4;
+  --e-1: 0 1px 2px rgba(16, 24, 32, 0.06), 0 1px 1px rgba(16, 24, 32, 0.04);
+  --e-2: 0 4px 14px rgba(16, 24, 32, 0.08), 0 1px 3px rgba(16, 24, 32, 0.06);
+  --e-3: 0 18px 48px rgba(16, 24, 32, 0.18), 0 4px 12px rgba(16, 24, 32, 0.08);
+}
+
+.dark {
+  --bg: #0c0f13;
+  --surface: #141920;
+  --surface-2: #1b2129;
+  --surface-3: #232b35;
+  --border: #252d37;
+  --border-strong: #36414e;
+  --ink: #e9edf0;
+  --ink-2: #c4cbd3;
+  --muted: #9aa4b0;
+  --faint: #6f7986;
+  --accent: #34c7ac;
+  --accent-hover: #5bd6bf;
+  --accent-ink: #052520;
+  --accent-soft: #103a33;
+  --energy: #f4a64f;
+  --energy-soft: #382511;
+  --online: #5bd98a;
+  --online-soft: #122f1d;
+  --fault: #ff7b72;
+  --fault-soft: #3b1716;
+  --e-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --e-2: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --e-3: 0 22px 60px rgba(0, 0, 0, 0.6);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-energy: var(--energy);
+  --color-energy-soft: var(--energy-soft);
+  --color-online: var(--online);
+  --color-online-soft: var(--online-soft);
+  --color-fault: var(--fault);
+  --color-fault-soft: var(--fault-soft);
+
+  --shadow-e1: var(--e-1);
+  --shadow-e2: var(--e-2);
+  --shadow-e3: var(--e-3);
+}
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-num: 'Space Grotesk', 'Inter', sans-serif;
+
+  /* Type scale from the design: overline/xs 11.5, small 12.5, control 13.5 */
+  --text-caption: 11.5px;
+  --text-small: 12.5px;
+  --text-control: 13.5px;
+
+  --radius-input: 10px;
+
+  /* Dark brand panel on the auth screens (same in light and dark mode) */
+  --color-hero: #0e1a18;
+  --color-hero-ink: #e9f2ef;
+  --color-hero-muted: #a9bdb8;
+  --color-hero-card: #172623;
+  --color-hero-line: #23413b;
+  --color-hero-live: #5bd98a;
+
+  --animate-live-ping: live-ping 2s ease-out infinite;
+  @keyframes live-ping {
+    0% {
+      transform: scale(0.5);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(1.4);
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+  }
+}
