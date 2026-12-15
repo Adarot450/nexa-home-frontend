@@ -64,8 +64,23 @@ export const alertSchema = z.object({
 })
 export const alertsSchema = z.array(alertSchema)
 
-// GET /homes/{homeId}/scenes
-export const scenesSchema = z.array(z.object({ id: z.string(), name: z.string(), steps: z.number() }))
+// A scene's step, in run order. SET steps carry settingKey (brightness | setpoint) and
+// settingValue as a string ("20", "23.5").
+export const sceneStepSchema = z.object({
+  deviceId: z.string(),
+  action: z.enum(['ON', 'OFF', 'SET']),
+  settingKey: z.string().nullable(),
+  settingValue: z.string().nullable(),
+})
+
+// GET /homes/{homeId}/scenes, and the body of POST/PUT. `steps` is the count, `stepList` the steps.
+export const sceneSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  steps: z.number(),
+  stepList: z.array(sceneStepSchema).default([]),
+})
+export const scenesSchema = z.array(sceneSchema)
 
 // GET /homes/{homeId}/commands → the undo stack, newest first.
 export const commandsSchema = z.array(

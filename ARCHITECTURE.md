@@ -26,7 +26,7 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, NotFoundPage)
+                        RoomsPage, ScenesPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -38,19 +38,20 @@ src/
                         controls, used by the devices page and the guest dashboard, filters, Add device modal,
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
                         StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
-                        GroupNode, NewGroupForm, NameForm)
+                        GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
                         devices.js (pure filter/grouping helpers for the devices page, and Device detail's stats,
                         status-history text and dates), rooms.js (pure helpers for Rooms & groups: picked room,
-                        group tree, ungrouped devices, counts),
+                        group tree, ungrouped devices, counts), scenes.js (pure helpers for the scene step editor:
+                        actions per device kind, API step ↔ editor step, skip warnings),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js)
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js)
 ```
 
 Rules:
@@ -194,10 +195,11 @@ Rules:
 | `/devices` | private | `RootLayout` → `DevicesPage` |
 | `/devices/:deviceId` | private | `RootLayout` → `DeviceDetailPage` |
 | `/rooms` | private | `RootLayout` → `RoomsPage` |
+| `/scenes` | private | `RootLayout` → `ScenesPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
 The design also has Households,
-Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
+History, Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
@@ -315,6 +317,35 @@ backend has no password reset (see Known gaps).
   same as device names).
 - Left out on purpose (no endpoints): the group options (⋯) menu (rename/delete/move), adding a
   device to an existing group (only at creation), and renaming or deleting floors and rooms.
+
+## Scenes (`/scenes`)
+
+- Built from the design's *Scenes + step builder* artboard. Data: `useScenesData` loads `/scenes`
+  and `/floors` in parallel (the floors feed the device picker; live pushes via `useLiveFloors`
+  keep the skip warnings current). Owners and members only: guests get a short "Scenes are for
+  owners and members" message, matching the sidebar's lock, and nothing is loaded for them.
+- Left: the saved scenes (pick one to edit; Run on each) and the built-in Good Night
+  (`POST /scenes/good-night`, not editable). Right: the editor for the picked scene (page state,
+  defaults to the first scene) or a new one (New scene; with no scenes the new form shows).
+- **Backend change made for this page:** `SceneDto` now also returns `stepList`
+  (`[{ deviceId, action, settingKey, settingValue }]`, in run order) besides the `steps` count, so
+  the editor can load a scene's steps. `sceneSchema` defaults it to `[]`.
+- A step is device + action: lights Turn on / Turn off / Set brightness (0–100 %), ACs Turn on /
+  Turn off / Set setpoint (16–30 °C, 0.5° steps), plugs Turn on / Turn off. Sensors can't be
+  picked. SET steps send `settingKey` `brightness` / `setpoint` and `settingValue` as a string.
+  The form schema (`sceneFormSchema`) uses an `op` per step (`ON`, `OFF`, `SET_BRIGHTNESS`,
+  `SET_SETPOINT`) and `toSceneRequest` maps it to the API shape.
+- Save sends every step (`POST /scenes`, or `PUT /scenes/{id}`, which replaces all steps); Delete
+  has a confirm step; Run (in the editor header) runs the saved scene, so it's disabled while there are unsaved
+  changes. The name is capped at 60 characters (our choice), at least one step is required.
+- Warnings mirror `SceneService.run`: a step on an OFFLINE device, or on a FAULT device unless it
+  turns it off, is skipped, so it says so. A step whose device was deleted must be removed
+  before saving.
+- Steps reorder with Move up / Move down buttons instead of the design's drag handle (keyboard
+  accessible, no drag-and-drop library).
+- Left out on purpose (no data): "last run" times, per-scene icons (one generic icon), and the
+  design's "undo from Command history" (that page isn't built; the subtitle points to the
+  dashboard's Undo instead).
 
 ## Known gaps / open decisions
 
