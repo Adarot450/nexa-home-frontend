@@ -117,6 +117,19 @@ export const dailyEnergySchema = z.array(
   z.object({ date: z.string(), kwh: z.number(), costEgp: z.number() }),
 )
 
+// GET /homes/{homeId}/energy/compare → every policy's estimated day on this home, highest
+// consumption first. Savings are against COMFORT. Estimated from rated watts, so it doesn't
+// change with what is switched on.
+export const energyCompareSchema = z.array(
+  z.object({
+    policy: z.string(),
+    dailyKwh: z.number(),
+    dailyCostEgp: z.number(),
+    savedKwh: z.number(),
+    savedEgp: z.number(),
+  }),
+)
+
 // Automation rules (GET /homes/{homeId}/rules, and the body of POST/PUT /rules). Fields a
 // type doesn't use come back null. `days` are Java DayOfWeek names; empty = every day.
 const operatorSchema = z.enum(['GREATER_THAN', 'LESS_THAN', 'EQUALS'])

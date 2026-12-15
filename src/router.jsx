@@ -6,6 +6,7 @@ import AutomationsPage from './pages/AutomationsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeviceDetailPage from './pages/DeviceDetailPage.jsx'
 import DevicesPage from './pages/DevicesPage.jsx'
+import EnergyPage from './pages/EnergyPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
       { path: 'automations/new', element: <RuleEditorPage /> },
       { path: 'automations/:ruleId', element: <RuleEditorPage /> },
       { path: 'alerts', element: <AlertsPage /> },
+      { path: 'energy', element: <EnergyPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
