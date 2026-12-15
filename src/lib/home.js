@@ -247,7 +247,8 @@ export function deleteRoom(token, homeId, roomId) {
   return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE', token })
 }
 
-// body: { name, deviceIds } (at least one device). Devices must be in the room and in no other group.
+// body: { name, deviceIds, parentGroupId } (at least one device). Devices must be in the room and in
+// no other group, a parent group included. parentGroupId (same room) makes it a subgroup; null doesn't.
 export function addGroup(token, homeId, roomId, body) {
   return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}/groups`, {
     method: 'POST',
@@ -257,17 +258,19 @@ export function addGroup(token, homeId, roomId, body) {
   })
 }
 
-// Replaces the group's name and devices (at least one), with the same rules as addGroup.
-export function updateGroup(token, homeId, groupId, body) {
-  return apiRequest(`${home(homeId)}/groups/${encodeURIComponent(groupId)}`, {
+// Changes some of a group's { name, deviceIds, parentGroupId }, with the same rules as addGroup. PUT
+// replaces all three (no parentGroupId moves a subgroup out of its parent), so the rest is sent as is.
+export function updateGroup(token, homeId, group, changes) {
+  const { name, deviceIds, parentGroupId } = group
+  return apiRequest(`${home(homeId)}/groups/${encodeURIComponent(group.id)}`, {
     method: 'PUT',
-    body,
+    body: { name, deviceIds, parentGroupId, ...changes },
     token,
     schema: groupSchema,
   })
 }
 
-// Only ungroups its devices; they stay in their room.
+// Only ungroups its devices; they stay in their room. Its subgroups move up to the room's top level.
 export function deleteGroup(token, homeId, groupId) {
   return apiRequest(`${home(homeId)}/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE', token })
 }

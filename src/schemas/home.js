@@ -26,11 +26,13 @@ export const deviceSchema = z.object({
 
 export const devicesSchema = z.array(deviceSchema)
 
-// A device group in a room (groups don't nest); a device is in at most one group of its room.
+// A device group in a room; a device is in at most one group of its room. A subgroup has the id of
+// the group it sits in (same room) as `parentGroupId`; null for a group directly in the room.
 export const groupSchema = z.object({
   id: z.string(),
   name: z.string(),
   deviceIds: z.array(z.string()),
+  parentGroupId: z.string().nullable().default(null),
 })
 
 // GET /homes/{homeId}/floors → the topology only: floors → rooms → groups, no devices or watts.

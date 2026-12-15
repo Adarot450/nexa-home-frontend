@@ -13,7 +13,8 @@ export const floorFormSchema = z.object({ name: name('floor') })
 
 export const roomFormSchema = z.object({ name: name('room') })
 
-// Mirrors GroupRequest(@NotBlank name, @NotEmpty deviceIds).
+// Mirrors GroupRequest(@NotBlank name, @NotEmpty deviceIds). Its optional parentGroupId isn't typed
+// in: the page adds it from the group the form was opened on.
 const deviceIds = z.array(z.string()).min(1, { error: 'Pick at least one device.' })
 
 export const groupFormSchema = z.object({ name: name('group'), deviceIds })

@@ -8,13 +8,16 @@ import DeviceChecklist from './DeviceChecklist.jsx'
 
 // Rooms & groups › New group: a name and the devices to put in it (at least one). Only
 // ungrouped devices can be picked (a device is in at most one group).
+// With `parent` (a group) it is Group options › Add subgroup: the new group goes inside that one.
 // `onSubmit(body)` sends POST /homes/{id}/rooms/{roomId}/groups.
 
-export default function NewGroupForm({ devices, onSubmit, onCancel }) {
+export default function NewGroupForm({ parent, devices, onSubmit, onCancel }) {
   const [form, setForm] = useState({ name: '', deviceIds: [] })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [saving, setSaving] = useState(false)
+  // Several of these can be open at once (one per group).
+  const formId = parent ? `new-subgroup-${parent.id}` : 'new-group'
 
   const toggleDevice = (id) =>
     setForm((f) => ({
@@ -45,15 +48,15 @@ export default function NewGroupForm({ devices, onSubmit, onCancel }) {
     <form
       onSubmit={handleSubmit}
       noValidate
-      aria-labelledby="new-group-title"
+      aria-labelledby={`${formId}-title`}
       className="flex flex-col gap-3.5 rounded-[14px] border-[1.5px] border-accent p-4 ring-4 ring-accent-soft"
     >
-      <h3 id="new-group-title" className="text-sm font-semibold">
-        New group
+      <h3 id={`${formId}-title`} className="text-sm font-semibold">
+        {parent ? `New subgroup in ${parent.name}` : 'New group'}
       </h3>
       <FormAlert>{formError}</FormAlert>
       <TextField
-        id="new-group-name"
+        id={`${formId}-name`}
         label="Name"
         value={form.name}
         onChange={(event) => setForm((f) => ({ ...f, name: event.target.value }))}
@@ -62,7 +65,7 @@ export default function NewGroupForm({ devices, onSubmit, onCancel }) {
         error={errors.name}
       />
       <DeviceChecklist
-        id="new-group-devices"
+        id={`${formId}-devices`}
         devices={devices}
         selected={form.deviceIds}
         onToggle={toggleDevice}
@@ -71,7 +74,7 @@ export default function NewGroupForm({ devices, onSubmit, onCancel }) {
       />
       <div className="flex gap-2">
         <button type="submit" className={buttonClass({ variant: 'primary', size: 'sm' })} disabled={saving}>
-          {saving ? 'Creating…' : 'Create group'}
+          {saving ? 'Creating…' : parent ? 'Create subgroup' : 'Create group'}
         </button>
         <button type="button" className={buttonClass({ variant: 'ghost', size: 'sm' })} onClick={onCancel}>
           Cancel

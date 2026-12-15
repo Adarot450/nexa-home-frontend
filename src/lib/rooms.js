@@ -17,13 +17,30 @@ export function selectedRoom(floors, roomId) {
   return floor ? { room: floor.rooms[0], floor } : null
 }
 
-// A room's groups with their devices: [{ group, devices }]. Groups don't nest.
+// A room's group tree: [{ group, devices, subgroups }], each subgroup the same shape. `devices` are
+// the group's own, without its subgroups'. A group whose parent is missing sits at the top level,
+// as in the backend's Composite tree.
 export function roomGroups(room) {
-  const byId = new Map(room.devices.map((d) => [d.id, d]))
-  return room.groups.map((group) => ({
+  const devicesById = new Map(room.devices.map((d) => [d.id, d]))
+  const groupIds = new Set(room.groups.map((g) => g.id))
+  const byParent = Map.groupBy(room.groups, (g) => (groupIds.has(g.parentGroupId) ? g.parentGroupId : null))
+  const toNode = (group) => ({
     group,
-    devices: group.deviceIds.map((id) => byId.get(id)).filter(Boolean),
-  }))
+    devices: group.deviceIds.map((id) => devicesById.get(id)).filter(Boolean),
+    subgroups: (byParent.get(group.id) ?? []).map(toNode),
+  })
+  return (byParent.get(null) ?? []).map(toNode)
+}
+
+// The groups `group` can move into: every other group of its room except the ones inside it
+// (the backend refuses a cycle).
+export function parentOptions(room, group) {
+  const inside = new Set([group.id])
+  // A Set visits ids added while looping, so this walks down every level.
+  for (const id of inside) {
+    for (const child of room.groups) if (child.parentGroupId === id) inside.add(child.id)
+  }
+  return room.groups.filter((g) => !inside.has(g.id))
 }
 
 // Devices in the room that are in no group (the only ones a new group can take).

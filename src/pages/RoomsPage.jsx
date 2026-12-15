@@ -16,8 +16,8 @@ import { selectedRoom, topologyCounts } from '../lib/rooms.js'
 
 // Rooms & groups (`/rooms`) for the current household (design: Rooms & groups).
 // Left: floors and their rooms with live watts. Right: the picked room's device groups.
-// Owners and members add, rename and delete floors, rooms and groups, and add devices to or take them
-// out of groups; guests see the same tree read-only.
+// Owners and members add, rename and delete floors, rooms and groups (groups can hold subgroups), and
+// add devices to or take them out of groups; guests see the same tree read-only.
 
 function Summary({ floors }) {
   const counts = topologyCounts(floors)
@@ -87,28 +87,27 @@ export default function RoomsPage() {
     reload()
   }
 
-  async function createGroup(body) {
-    await homeApi.addGroup(token, household.id, current.room.id, body)
-    setGroupFormRoomId(null)
+  // `parent` is the group to put it in, or null for a group directly in the room.
+  async function createGroup(body, parent = null) {
+    await homeApi.addGroup(token, household.id, current.room.id, { ...body, parentGroupId: parent?.id ?? null })
+    if (!parent) setGroupFormRoomId(null)
     reload()
   }
 
-  // A group needs at least one device, so taking out its last one deletes the group.
+  // A group needs at least one device, so taking out its last one deletes the group
+  // (its subgroups move up to the room).
   function removeFromGroup(group, device) {
     const deviceIds = group.deviceIds.filter((id) => id !== device.id)
     run(() =>
       deviceIds.length === 0
         ? homeApi.deleteGroup(token, household.id, group.id)
-        : homeApi.updateGroup(token, household.id, group.id, { name: group.name, deviceIds }),
+        : homeApi.updateGroup(token, household.id, group, { deviceIds }),
     )
   }
 
-  // Adds ungrouped devices of the room to the group (PUT replaces the whole device list).
+  // Adds ungrouped devices of the room to the group.
   async function addToGroup(group, deviceIds) {
-    await homeApi.updateGroup(token, household.id, group.id, {
-      name: group.name,
-      deviceIds: [...group.deviceIds, ...deviceIds],
-    })
+    await homeApi.updateGroup(token, household.id, group, { deviceIds: [...group.deviceIds, ...deviceIds] })
     reload()
   }
 
@@ -123,9 +122,14 @@ export default function RoomsPage() {
     reload()
   }
 
-  // PUT replaces the whole group, so the devices are sent unchanged.
   async function renameGroup(group, name) {
-    await homeApi.updateGroup(token, household.id, group.id, { name, deviceIds: group.deviceIds })
+    await homeApi.updateGroup(token, household.id, group, { name })
+    reload()
+  }
+
+  // Into another group of the room, or to the room's top level (parentGroupId null).
+  async function moveGroup(group, parentGroupId) {
+    await homeApi.updateGroup(token, household.id, group, { parentGroupId })
     reload()
   }
 
@@ -196,6 +200,7 @@ export default function RoomsPage() {
             onRemove={removeFromGroup}
             onRenameRoom={renameRoom}
             onRenameGroup={renameGroup}
+            onMoveGroup={moveGroup}
             onAddDevices={addToGroup}
             onDeleteGroup={deleteGroup}
             onDeleteRoom={deleteRoom}

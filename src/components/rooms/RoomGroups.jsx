@@ -9,7 +9,7 @@ import GroupNode from './GroupNode.jsx'
 import NameForm from './NameForm.jsx'
 import NewGroupForm from './NewGroupForm.jsx'
 
-// Rooms & groups › the picked room: its device groups, the New group form, the devices that
+// Rooms & groups › the picked room: its device groups with their subgroups, the New group form, the devices that
 // are in no group and, for owners and members, Rename and Delete room (delete only once it has
 // no devices, as the backend requires; its groups go with it).
 // The page keys it by room, so open forms close when another room is picked.
@@ -62,6 +62,7 @@ export default function RoomGroups({
   onRemove,
   onRenameRoom,
   onRenameGroup,
+  onMoveGroup,
   onAddDevices,
   onDeleteGroup,
   onDeleteRoom,
@@ -122,11 +123,14 @@ export default function RoomGroups({
           <GroupNode
             key={node.group.id}
             node={node}
+            room={room}
             ungrouped={ungrouped}
             canEdit={canEdit}
             busy={busy}
             onRemove={onRemove}
             onRename={onRenameGroup}
+            onMove={onMoveGroup}
+            onCreateSubgroup={onCreateGroup}
             onAddDevices={onAddDevices}
             onDelete={onDeleteGroup}
           />

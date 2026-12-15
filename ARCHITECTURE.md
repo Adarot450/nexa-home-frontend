@@ -39,7 +39,7 @@ src/
                         controls, used by the devices page and the guest dashboard, filters, Add device modal,
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
                         StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
-                        GroupNode, GroupMenu, NewGroupForm, AddDevicesForm, DeviceChecklist, ConfirmBox, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
+                        GroupNode, GroupMenu, NewGroupForm, MoveGroupForm, AddDevicesForm, DeviceChecklist, ConfirmBox, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
                         components/history: CommandTable; components/automations: RuleList, RuleSummary,
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
                         ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
@@ -340,11 +340,12 @@ backend has no password reset (see Known gaps).
 ## Rooms & groups (`/rooms`)
 
 - Built from the design's *Rooms & groups* artboard. Data: `useRoomsData` loads the house tree only
-  (see *Live updates*); each room carries its `groups` (`{ id, name, deviceIds }`, `groupSchema`).
+  (see *Live updates*); each room carries its `groups` (a flat list of
+  `{ id, name, deviceIds, parentGroupId }`, `groupSchema`).
   Any member can read it; live pushes via `useLiveFloors`.
 - Left: the Floors card (floors → rooms, device count and live watts). Picking a room (page state,
   not in the URL; defaults to the first room) shows its groups on the right.
-- Right: the room's groups (`roomGroups` in `lib/rooms.js`; groups don't nest), each device with
+- Right: the room's groups (`roomGroups` in `lib/rooms.js` builds the tree), each device with
   its status and a Remove button, then the New group form and the "Ungrouped:" line.
 - Owners and members: Add floor (`POST /homes/{id}/floors`), Add room on a floor (header button =
   the picked room's floor, or the `+` on any floor row; `POST /floors/{floorId}/rooms`, then the new
@@ -353,7 +354,18 @@ backend has no password reset (see Known gaps).
   deletes the group with `DELETE /groups/{groupId}`, since a group needs a device; both through
   `useHomeAction`). Guests see it read-only.
 - The backend allows a device in **one group per room** only, so the New group form offers only
-  ungrouped devices. Groups don't nest, so the design's subgroups aren't built.
+  ungrouped devices.
+- **Subgroups** (any depth): a group with a `parentGroupId` shows inside that group (`GroupNode` renders
+  itself). Group options › **Add subgroup** is the New group form with the parent set; **Move**
+  (`MoveGroupForm`) puts a group in another group of the room or back at the room's top level.
+  - A subgroup needs a device of its own, and a device is in one group only, so a subgroup takes
+    ungrouped devices, not its parent's.
+  - `PUT /groups/{groupId}` replaces the parent too: leaving `parentGroupId` out un-nests the group.
+    `updateGroup(token, homeId, group, changes)` therefore always sends the whole group.
+  - Deleting a group (or removing its last device) moves its direct subgroups to the room's top
+    level, not to the grandparent. The delete confirm says so.
+  - Deleting the last *device* of a group with subgroups leaves the group with none. The backend
+    won't save it like that, so Rename and Move are disabled until a device is added.
 - Names: the backend only requires non-blank; the forms cap them at 60 characters (our choice, the
   same as device names).
 - Group options (⋯ on each group, owners and members): **Rename** (below), **Add devices** opens an inline form under the
@@ -614,7 +626,7 @@ backend has no password reset (see Known gaps).
 
 
 - **M3 contract change (backend `2a94f95`, 2026-12-15):** `/floors` lost its devices and watts,
-  groups lost nesting and the remove-device endpoint, scenes lost `PUT` and `stepList`, and
+  groups lost nesting (back since `c701d34`, as `parentGroupId`) and the remove-device endpoint, scenes lost `PUT` and `stepList`, and
   `/commands` became `/history` without device ids. The frontend was adapted (see the sections
   above) and `../nexa-home-backend/docs/api.md` updated to the new endpoints. Removing a device
   from a group can't be undone in the UI yet (re-adding needs the group edit form).

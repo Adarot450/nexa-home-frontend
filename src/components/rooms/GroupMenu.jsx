@@ -3,12 +3,16 @@ import { useDismiss } from '../../hooks/useDismiss.js'
 import Icon from '../ui/Icon.jsx'
 
 // The group header's options (⋯) menu (design: Rooms & groups › Group options):
-// Rename, Add devices (disabled when the room has no ungrouped device) and Delete group.
+// Rename, Add devices, Add subgroup, Move and Delete group. Adding needs an ungrouped device in the
+// room (`canAdd`). Rename and Move need the group to have a device (`canEdit`): the backend refuses
+// to save one without, which is what a group with subgroups is after its last device was deleted.
 
 const ITEM =
   'flex h-10 w-full cursor-pointer items-center gap-3 rounded-input px-3 text-left text-control font-medium disabled:cursor-not-allowed disabled:opacity-45'
 
-export default function GroupMenu({ groupName, canAdd, onRename, onAdd, onDelete }) {
+const ACTION = `${ITEM} text-ink-2 enabled:hover:bg-surface-2 enabled:hover:text-ink`
+
+export default function GroupMenu({ groupName, canAdd, canEdit, canMove, onRename, onAdd, onAddSubgroup, onMove, onDelete }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const menuId = useId()
@@ -37,23 +41,32 @@ export default function GroupMenu({ groupName, canAdd, onRename, onAdd, onDelete
           id={menuId}
           className="absolute top-full right-0 z-20 mt-1.5 flex w-56 flex-col rounded-2xl border border-border bg-surface p-1.5 shadow-e3"
         >
-          <button
-            type="button"
-            className={`${ITEM} text-ink-2 hover:bg-surface-2 hover:text-ink`}
-            onClick={pick(onRename)}
-          >
+          <button type="button" className={ACTION} disabled={!canEdit} onClick={pick(onRename)}>
             <Icon name="edit" size={16} />
             Rename
           </button>
-          <button
-            type="button"
-            className={`${ITEM} text-ink-2 enabled:hover:bg-surface-2 enabled:hover:text-ink`}
-            disabled={!canAdd}
-            onClick={pick(onAdd)}
-          >
+          <button type="button" className={ACTION} disabled={!canAdd} onClick={pick(onAdd)}>
             <Icon name="plus" size={16} />
-            {canAdd ? 'Add devices' : 'No ungrouped devices'}
+            Add devices
           </button>
+          <button type="button" className={ACTION} disabled={!canAdd} onClick={pick(onAddSubgroup)}>
+            <Icon name="folder" size={16} />
+            Add subgroup
+          </button>
+          {canMove && (
+            <button type="button" className={ACTION} disabled={!canEdit} onClick={pick(onMove)}>
+              <Icon name="layers" size={16} />
+              Move
+            </button>
+          )}
+          {!canAdd && (
+            <p className="px-3 py-1.5 text-xs text-muted">
+              Every device in this room is in a group. Remove one from its group to add it here or to a subgroup.
+            </p>
+          )}
+          {!canEdit && (
+            <p className="px-3 py-1.5 text-xs text-muted">This group needs a device before you can rename or move it.</p>
+          )}
           <div className="my-1 h-px bg-border" />
           <button type="button" className={`${ITEM} text-fault hover:bg-fault-soft`} onClick={pick(onDelete)}>
             <Icon name="trash" size={16} />
