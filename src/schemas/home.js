@@ -5,7 +5,7 @@ import { householdIdSchema } from './auth.js'
 // energy and the household's members (for a guest's own permissions).
 // Shapes follow ../nexa-home-backend/docs/api.md and the backend DTOs.
 
-const deviceKindSchema = z.enum(['LIGHT', 'CLIMATE', 'POWER', 'SENSOR'])
+export const deviceKindSchema = z.enum(['LIGHT', 'CLIMATE', 'POWER', 'SENSOR'])
 export const deviceStatusSchema = z.enum(['ONLINE', 'OFF', 'FAULT', 'OFFLINE'])
 
 // `readings` keys depend on the kind (brightness, setpoint, temperature, humidity,
@@ -14,6 +14,7 @@ export const deviceSchema = z.object({
   id: z.string(),
   homeId: z.string(),
   name: z.string(),
+  vendor: z.string(),
   vendorName: z.string(),
   kind: deviceKindSchema,
   roomId: z.string().nullable(),
@@ -98,3 +99,12 @@ export const sensorReadingSchema = z.object({
   metric: z.string(),
   value: z.number(),
 })
+
+// GET /vendors → which device kinds each vendor makes (for the Add device modal).
+export const vendorCatalogSchema = z.array(
+  z.object({
+    vendor: z.string(),
+    displayName: z.string(),
+    kinds: z.array(z.object({ kind: deviceKindSchema, offered: z.boolean() })),
+  }),
+)

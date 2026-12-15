@@ -25,7 +25,7 @@ src/
   router.jsx            Route table (the only place routes are declared)
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
-  pages/                One component per route (LoginPage, RegisterPage, DashboardPage, NotFoundPage)
+  pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -33,16 +33,18 @@ src/
                         (used by RootLayout)
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
   components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength;
-                        components/dashboard: the dashboard's sections)
+                        components/dashboard: the dashboard's sections; components/devices: DeviceCard and its
+                        controls, used by the devices page and the guest dashboard, filters, Add device modal)
   routes/               Route loaders and guards (authLoaders.js)
-  hooks/                Shared React hooks (useDismiss.js, useDashboardData.js, useHomeAction.js,
-                        useHomeFeed.js)
+  hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
+                        useDevicesData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
+                        devices.js (pure filter/grouping helpers for the devices page),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js)
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js)
 ```
 
 Rules:
@@ -183,9 +185,10 @@ Rules:
 | `/login` | public (signed-in users are redirected) | `AuthLayout` → `LoginPage` |
 | `/register` | public (signed-in users are redirected) | `AuthLayout` → `RegisterPage` |
 | `/` | private | `RootLayout` → `DashboardPage` |
+| `/devices` | private | `RootLayout` → `DevicesPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Devices, Device detail, Rooms,
+The design also has Households, Device detail, Rooms,
 Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
@@ -228,12 +231,33 @@ backend has no password reset (see Known gaps).
   command. Plugs and sensors are never switched by it. Guests: an access banner, device cards for their rooms (power switch and
   brightness only on the devices their permissions allow, the rest read-only), other rooms as
   locked tiles, and alerts read-only.
+- Data loading is shared with the devices page: `useHouseholdData(householdId, role, load)` (the
+  key/abort/reload/patch logic), and `useLiveFloors` merges pushes into any data with `floors`.
 - Live: device, reading and alert pushes update the page in place (see *Live updates*); the
   "Live power" tile shows a pulse while connected. Undo, scenes and energy figures still refresh
   only after the user's own actions or a reconnect.
 - Left out on purpose (no invented numbers): the live-power sparkline (no power-history endpoint),
   the "Mona turned off…" toast (no push says who ran a command), the escalation countdown (the
   30 s window is backend config), and "acknowledged at" times (not in `AlertDto`).
+
+## Devices (`/devices`)
+
+- Built from the design's *Devices + Add device modal* artboard. Data: `useDevicesData` loads
+  `/floors` (devices grouped by floor and room, with live watts) plus `GET /vendors` for owners and
+  members, or `GET /households/{id}` for a guest's permissions. Live pushes via `useLiveFloors`.
+- Header summary (devices, rooms, online, faults, offline, live watts), kind tabs and status tabs
+  with counts, and a name/vendor search. Filters are page state (not in the URL); while filtering,
+  rooms with no match are hidden.
+- `DeviceCard` (also used by the guest dashboard): lights get power + brightness, ACs power + a
+  setpoint stepper (16–30 °C, 0.5° steps), plugs live watts, sensors readings. FAULT shows the
+  reason with a red border; OFFLINE is dashed and greyed. A guest's devices outside their access are
+  read-only with a lock line. Device names link to `/devices/:id` (Device detail, not built yet).
+- Add device (owners/members): a native `<dialog>` with vendor → kind (kinds the vendor doesn't
+  make are disabled, from `/vendors`) → name, room and optional rated load (sent as `ratedWatts`
+  for lights, `loadWatts` for plugs; the backend takes no load for ACs or sensors).
+  Validated with `addDeviceFormSchema`; backend `VALIDATION_FAILED` details show under the fields.
+- Left out on purpose (no data): the plug sparklines (no power-history endpoint), "updated
+  10 s ago" times and "fault since" times (not in `DeviceDto`).
 
 ## Known gaps / open decisions
 

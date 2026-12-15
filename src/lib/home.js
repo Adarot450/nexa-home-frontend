@@ -9,6 +9,7 @@ import {
   householdDetailSchema,
   scenesSchema,
   undoResponseSchema,
+  vendorCatalogSchema,
 } from '../schemas/home.js'
 import { apiRequest } from './api.js'
 
@@ -33,6 +34,11 @@ export function fetchHouseholdDetail(token, householdId, { signal } = {}) {
     signal,
     schema: householdDetailSchema,
   })
+}
+
+// The vendor catalog is the same for every home.
+export function fetchVendors(token, { signal } = {}) {
+  return apiRequest('/vendors', { token, signal, schema: vendorCatalogSchema })
 }
 
 // OWNER or MEMBER
@@ -94,6 +100,11 @@ export function turnOnArea(token, homeId, areaId) {
 
 export function undoLastCommand(token, homeId) {
   return apiRequest(`${home(homeId)}/undo`, { method: 'POST', token, schema: undoResponseSchema })
+}
+
+// OWNER or MEMBER. body: { vendor, kind, name, roomId, params? } (params values are strings).
+export function addDevice(token, homeId, body) {
+  return apiRequest(`${home(homeId)}/devices`, { method: 'POST', body, token, schema: deviceSchema })
 }
 
 export function setDevicePower(token, deviceId, on) {

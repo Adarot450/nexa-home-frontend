@@ -8,11 +8,10 @@ import Toast from '../components/ui/Toast.jsx'
 import { buttonClass } from '../components/ui/styles.js'
 import { useDashboardData } from '../hooks/useDashboardData.js'
 import { useHomeAction } from '../hooks/useHomeAction.js'
-import { useLiveEvents } from '../hooks/useHomeFeed.js'
+import { useLiveFloors } from '../hooks/useLiveFloors.js'
 import { getToken } from '../lib/auth.js'
 import { allDevices, deviceHealth, openAlerts as pickOpenAlerts } from '../lib/dashboard.js'
 import * as homeApi from '../lib/home.js'
-import { applyDevice, applyReading, upsertAlert } from '../lib/liveUpdates.js'
 
 // Dashboard (`/`) for the current household (design: Dashboard — Owner / Guest).
 // Owners and members see the house overview with actions; guests see the devices
@@ -38,17 +37,7 @@ export default function DashboardPage() {
   const { data, error, loading, reload, patch } = useDashboardData(household?.id, role)
   const { run, busy, failure, dismiss } = useHomeAction(reload)
 
-  useLiveEvents(feed, (event) => {
-    if (event.type === 'reconnected') return reload()
-    if (event.type === 'reading') return patch((d) => ({ ...d, floors: applyReading(d.floors, event.reading) }))
-    if (event.type === 'alert') return patch((d) => ({ ...d, alerts: upsertAlert(d.alerts, event.alert) }))
-    if (event.type === 'device') {
-      // A device we don't have in that room (new or moved) needs the whole tree again.
-      const known = data && applyDevice(data.floors, event.device).found
-      if (!known) return reload()
-      patch((d) => ({ ...d, floors: applyDevice(d.floors, event.device).floors }))
-    }
-  })
+  useLiveFloors(feed, data, reload, patch)
 
   if (!household) return <NoHousehold />
   if (loading) {
@@ -91,6 +80,7 @@ export default function DashboardPage() {
     toggleDevice: (device, on) => run(() => homeApi.setDevicePower(token, device.id, on)),
     setBrightness: (device, brightness) =>
       run(() => homeApi.updateDeviceSettings(token, device.id, { brightness })),
+    setSetpoint: (device, setpoint) => run(() => homeApi.updateDeviceSettings(token, device.id, { setpoint })),
   }
 
   return (
@@ -128,6 +118,7 @@ export default function DashboardPage() {
           openAlerts={open}
           onToggle={actions.toggleDevice}
           onBrightness={actions.setBrightness}
+          onSetpoint={actions.setSetpoint}
           busy={busy}
         />
       ) : (
