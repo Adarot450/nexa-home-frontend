@@ -26,11 +26,11 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, NotFoundPage)
+                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
-  components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
+  components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, NotificationsMenu, AccountMenu
                         (used by RootLayout)
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
   components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength;
@@ -41,10 +41,11 @@ src/
                         GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
                         components/history: CommandTable; components/automations: RuleList, RuleSummary,
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
-                        ConditionRow, AddConditionMenu, RuleAside, fields)
+                        ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js,
+                        useNotifications.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
@@ -55,6 +56,8 @@ src/
                         history.js (pure helpers for Command history: range filter, command titles and icons, times),
                         automations.js (pure helpers for Automations and the rule editor: options, API rule ↔ form,
                         When / If / Then phrases, rule-run figures),
+                        alerts.js (pure helpers for the Alerts center and notifications: filters, counts, icons,
+                        times, device locations),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js)
@@ -98,11 +101,11 @@ Rules:
 - Popovers (household switcher, account menu) close on an outside click or Escape via
   `hooks/useDismiss.js`.
 - Top bar: household switcher, live connection pill (≥640px), local date/time (≥1100px), theme
-  toggle, notifications link (`/alerts`) and the account menu (name, email, Sign out →
+  toggle, notifications bell (`NotificationsMenu`, see *Alerts*) and the account menu (name, email, Sign out →
   `clearSession()` + redirect to `/login`). The pill shows "Live · synced" while connected,
   "Reconnecting…" after a drop, and nothing while first connecting (see *Live updates*).
-  Left out until the data exists (no invented numbers): the bell's unread count and the
-  sidebar's open-alerts count.
+  Left out until the data exists (no invented numbers): the sidebar's open-alerts count (the shell
+  doesn't load alerts).
 - Icons: `components/ui/Icon.jsx` holds the design's stroke icons as inline SVG
   (`<Icon name="bell" />`). Add icons there as screens need them.
 - Dark mode: `lib/theme.js`. The choice is saved in `localStorage` (`nexa.theme`, checked with
@@ -207,9 +210,10 @@ Rules:
 | `/history` | private | `RootLayout` → `HistoryPage` |
 | `/automations` | private | `RootLayout` → `AutomationsPage` |
 | `/automations/new`, `/automations/:ruleId` | private | `RootLayout` → `RuleEditorPage` |
+| `/alerts` | private | `RootLayout` → `AlertsPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Alerts, Energy, Household settings and
+The design also has Households, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
@@ -411,6 +415,40 @@ backend has no password reset (see Known gaps).
 - Left out on purpose (no data or endpoint): the design's "Test with live values" checklist (the
   recent-motion condition needs motion history the frontend doesn't have), the rule options (⋯)
   menu (delete is in the editor), and per-rule "fired today" counts beyond the latest 200 runs.
+
+## Alerts (`/alerts`) and notifications
+
+- Built from the design's *Alerts center + notifications* artboard. Data: `useAlertsData` loads
+  `GET /homes/{id}/alerts` (every alert, newest first), `/floors` (each alert's "Room · Floor") and
+  `GET /households/{id}` (who acknowledged or resolved it; `acknowledgedBy` / `resolvedBy` are user
+  ids) in parallel. Any member can read it, guests included.
+- "Open only" (a switch) and the severity tabs filter the loaded list on the client; page state, not
+  in the URL. Open = not resolved, as on the dashboard (the backend's `onlyOpen` also drops
+  acknowledged alerts, so it isn't used).
+- Owners and members: Acknowledge (primary on an unacknowledged CRITICAL) and Resolve, through
+  `useHomeAction`. An acknowledged alert keeps a disabled "Acknowledged" and Resolve. Guests see the
+  list read-only. Resolved alerts are dimmed with "Closed"; one whose `resolvedBy` is `"system"` (or null)
+  was closed by the backend when its device came back.
+- Live: pushed alerts are merged in (`upsertAlert`); a device push or a reconnect refetches, because
+  INFO alerts ("back to normal", which also resolves the earlier ones) aren't pushed.
+- `AlertDto`'s `resolvedBy` / `resolvedAt` were added to `alertSchema` (both were already sent).
+- Notifications: `RootLayout` owns `useNotifications` (`GET /notifications`, the user's own across
+  every household) and passes it to the top bar's `NotificationsMenu`: the bell's unread count, a
+  popover listing them (household name, plus the user's role there when it isn't the current one),
+  Mark all as read (one `POST /notifications/{id}/read` each; the backend has no bulk endpoint), and
+  a link to `/alerts`. Each row is a link to `/alerts` that acts like the dashboard's "View alert":
+  it marks the alert's notifications read and, for another household's notification, makes that
+  household current first. It refetches when opened and on an alert push or
+  reconnect of the current household.
+- Acknowledging or resolving an alert (Alerts center or the dashboard banner), or following the
+  dashboard banner's "View alert", also marks the user's own notifications about it as read: `useNotifications().markAlertRead`, shared with pages as
+  `useOutletContext().markAlertRead`. The backend keeps the two separate, so this is done on the
+  client after the action succeeds. It's per user: another member's notifications stay unread until
+  they act. Alerts the backend closes itself (device back) don't mark anything.
+- Left out on purpose (no data): acknowledged-at times and resolve notes ("router restarted"; resolve
+  takes no body), the exact escalation time and recipients (the 30 s window is backend config), the
+  design's non-alert notifications (guest access changes, invites: the backend only notifies on
+  critical alerts) and its "All households / Unread" tags in the popover.
 
 ## Known gaps / open decisions
 

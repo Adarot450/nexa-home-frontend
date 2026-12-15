@@ -7,8 +7,10 @@ import { buttonClass } from '../ui/styles.js'
 // Top-of-page notice for the newest critical alert (design: Dashboard › critical banner).
 // Not acknowledged → red banner with Acknowledge (owners and members only).
 // Acknowledged but not resolved → a quiet status row pointing to the Alerts center.
+// `onView(alertId)` runs when "View alert" is followed (the dashboard marks the alert's
+// notifications as read).
 
-export function CriticalAlertBanner({ alert, canAcknowledge, onAcknowledge, busy }) {
+export function CriticalAlertBanner({ alert, canAcknowledge, onAcknowledge, onView, busy }) {
   const title = alert.escalated
     ? 'ESCALATED · Critical alert sent to every member'
     : `CRITICAL · ${alert.message}`
@@ -28,7 +30,11 @@ export function CriticalAlertBanner({ alert, canAcknowledge, onAcknowledge, busy
           {alert.escalated && `${alert.message} · `}raised {formatTime(alert.createdAt)} · {status}
         </div>
       </div>
-      <Link to="/alerts" className={buttonClass({ variant: 'onCritical', size: 'sm' })}>
+      <Link
+        to="/alerts"
+        onClick={() => onView(alert.id)}
+        className={buttonClass({ variant: 'onCritical', size: 'sm' })}
+      >
         View alert
       </Link>
       {canAcknowledge && (
