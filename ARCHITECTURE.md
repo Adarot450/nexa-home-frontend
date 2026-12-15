@@ -26,7 +26,7 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        NotFoundPage)
+                        RoomsPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -37,18 +37,20 @@ src/
                         components/dashboard: the dashboard's sections; components/devices: DeviceCard and its
                         controls, used by the devices page and the guest dashboard, filters, Add device modal,
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
-                        StatusHistory, DeviceInfoCard, DemoTools)
+                        StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
+                        GroupNode, NewGroupForm, NameForm)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
                         devices.js (pure filter/grouping helpers for the devices page, and Device detail's stats,
-                        status-history text and dates),
+                        status-history text and dates), rooms.js (pure helpers for Rooms & groups: picked room,
+                        group tree, ungrouped devices, counts),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js)
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js)
 ```
 
 Rules:
@@ -191,9 +193,10 @@ Rules:
 | `/` | private | `RootLayout` → `DashboardPage` |
 | `/devices` | private | `RootLayout` → `DevicesPage` |
 | `/devices/:deviceId` | private | `RootLayout` → `DeviceDetailPage` |
+| `/rooms` | private | `RootLayout` → `RoomsPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Rooms,
+The design also has Households,
 Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
@@ -291,7 +294,33 @@ backend has no password reset (see Known gaps).
   the Details Edit button (no rename/move endpoint), and who or what caused each status change
   (not in the history DTO).
 
+## Rooms & groups (`/rooms`)
+
+- Built from the design's *Rooms & groups* artboard. Data: `useRoomsData` loads `/floors` only; each
+  room now carries its `groups` (`{ id, name, parentId, deviceIds }`, `groupSchema`). Any member can
+  read it; live pushes via `useLiveFloors`.
+- Left: the Floors card (floors → rooms, device count and live watts). Picking a room (page state,
+  not in the URL; defaults to the first room) shows its groups on the right.
+- Right: the room's groups as a tree (`groupTree` in `lib/rooms.js`; subgroups nest inside their
+  parent, a group whose parent is missing shows at the top level), each device with its status and
+  a Remove button, then the New group form and the "Ungrouped:" line.
+- Owners and members: Add floor (`POST /homes/{id}/floors`), Add room on a floor (header button =
+  the picked room's floor, or the `+` on any floor row; `POST /floors/{floorId}/rooms`, then the new
+  room is picked), New group (name, optional parent group in the same room, devices;
+  `POST /rooms/{roomId}/groups`) and Remove a device from a group
+  (`DELETE /groups/{groupId}/devices/{deviceId}`, through `useHomeAction`). Guests see it read-only.
+- The backend allows a device in **one group per room** only, so the New group form offers only
+  ungrouped devices. (The design shows a lamp in both a group and its subgroup; that can't happen.)
+- Names: the backend only requires non-blank; the forms cap them at 60 characters (our choice, the
+  same as device names).
+- Left out on purpose (no endpoints): the group options (⋯) menu (rename/delete/move), adding a
+  device to an existing group (only at creation), and renaming or deleting floors and rooms.
+
 ## Known gaps / open decisions
+
+- **Rooms & groups contract:** `../nexa-home-backend/docs/api.md` still marks the M3 rooms/groups
+  section _TODO_. The page is built against `TopologyApiController` / `TopologyDtos` as they are.
+  Removing a device from a group can't be undone in the UI (no add-to-group endpoint).
 
 - **WebSocket auth (backend):** `/ws/**` is `permitAll` and nothing checks subscriptions, so anyone
   who can reach the server can read any home's live topics. The backend needs a `ChannelInterceptor`

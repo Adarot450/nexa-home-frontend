@@ -6,11 +6,14 @@ import {
   deviceHistorySchema,
   deviceSchema,
   energyPolicySchema,
+  floorSchema,
   floorsSchema,
+  groupSchema,
   householdDetailSchema,
   scenesSchema,
   subscriptionSchema,
   subscriptionsSchema,
+  roomSchema,
   undoResponseSchema,
   vendorCatalogSchema,
 } from '../schemas/home.js'
@@ -108,6 +111,37 @@ export function undoLastCommand(token, homeId) {
 // OWNER or MEMBER. body: { vendor, kind, name, roomId, params? } (params values are strings).
 export function addDevice(token, homeId, body) {
   return apiRequest(`${home(homeId)}/devices`, { method: 'POST', body, token, schema: deviceSchema })
+}
+
+// Rooms & groups, OWNER or MEMBER.
+export function addFloor(token, homeId, name) {
+  return apiRequest(`${home(homeId)}/floors`, { method: 'POST', body: { name }, token, schema: floorSchema })
+}
+
+export function addRoom(token, homeId, floorId, name) {
+  return apiRequest(`${home(homeId)}/floors/${encodeURIComponent(floorId)}/rooms`, {
+    method: 'POST',
+    body: { name },
+    token,
+    schema: roomSchema,
+  })
+}
+
+// body: { name, deviceIds, parentGroupId? }. Devices must be in the room and in no other group.
+export function addGroup(token, homeId, roomId, body) {
+  return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}/groups`, {
+    method: 'POST',
+    body,
+    token,
+    schema: groupSchema,
+  })
+}
+
+export function removeFromGroup(token, homeId, groupId, deviceId) {
+  return apiRequest(
+    `${home(homeId)}/groups/${encodeURIComponent(groupId)}/devices/${encodeURIComponent(deviceId)}`,
+    { method: 'DELETE', token },
+  )
 }
 
 export function setDevicePower(token, deviceId, on) {

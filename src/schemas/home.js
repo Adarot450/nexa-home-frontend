@@ -24,22 +24,32 @@ export const deviceSchema = z.object({
   readings: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).default({}),
 })
 
-const roomSchema = z.object({
+// A device group in a room. `parentId` is another group in the same room (groups nest);
+// a device is in at most one group of its room.
+export const groupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  parentId: z.string().nullable(),
+  deviceIds: z.array(z.string()),
+})
+
+export const roomSchema = z.object({
   id: z.string(),
   name: z.string(),
   totalWatts: z.number(),
   devices: z.array(deviceSchema),
+  groups: z.array(groupSchema).default([]),
+})
+
+export const floorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  totalWatts: z.number(),
+  rooms: z.array(roomSchema),
 })
 
 // GET /homes/{homeId}/floors → the house tree with live watts at every level.
-export const floorsSchema = z.array(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    totalWatts: z.number(),
-    rooms: z.array(roomSchema),
-  }),
-)
+export const floorsSchema = z.array(floorSchema)
 
 export const alertSchema = z.object({
   id: z.string(),
