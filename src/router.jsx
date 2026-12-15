@@ -7,6 +7,7 @@ import DevicesPage from './pages/DevicesPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import RoomsPage from './pages/RoomsPage.jsx'
 import {
   redirectIfAuthenticatedLoader,
   requireAuthLoader,
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'devices', element: <DevicesPage /> },
       { path: 'devices/:deviceId', element: <DeviceDetailPage /> },
+      { path: 'rooms', element: <RoomsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
