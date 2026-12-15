@@ -10,6 +10,8 @@ import {
   floorsSchema,
   groupSchema,
   householdDetailSchema,
+  notificationSchema,
+  notificationsSchema,
   scenesSchema,
   subscriptionSchema,
   subscriptionsSchema,
@@ -84,6 +86,14 @@ export function fetchDailyEnergy(token, homeId, days, { signal } = {}) {
 // Actions
 export function acknowledgeAlert(token, homeId, alertId) {
   return apiRequest(`${home(homeId)}/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
+    method: 'POST',
+    token,
+    schema: alertSchema,
+  })
+}
+
+export function resolveAlert(token, homeId, alertId) {
+  return apiRequest(`${home(homeId)}/alerts/${encodeURIComponent(alertId)}/resolve`, {
     method: 'POST',
     token,
     schema: alertSchema,
@@ -261,4 +271,17 @@ export function setDeviceOffline(token, deviceId) {
 
 export function reconnectDevice(token, deviceId) {
   return apiRequest(`${device(deviceId)}/reconnect`, { method: 'POST', token, schema: deviceSchema })
+}
+
+// Notifications are the caller's own, across every household (not per home).
+export function fetchNotifications(token, { signal } = {}) {
+  return apiRequest('/notifications', { token, signal, schema: notificationsSchema })
+}
+
+export function markNotificationRead(token, notificationId) {
+  return apiRequest(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: 'POST',
+    token,
+    schema: notificationSchema,
+  })
 }

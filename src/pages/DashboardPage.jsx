@@ -32,7 +32,7 @@ function NoHousehold() {
 
 export default function DashboardPage() {
   const { user } = useRouteLoaderData('root')
-  const { household, feed, liveStatus } = useOutletContext()
+  const { household, feed, liveStatus, markAlertRead } = useOutletContext()
   const role = household?.myRole
   const { data, error, loading, reload, patch } = useDashboardData(household?.id, role)
   const { run, busy, failure, dismiss } = useHomeAction(reload)
@@ -71,7 +71,11 @@ export default function DashboardPage() {
     : null
 
   const actions = {
-    acknowledge: (alertId) => run(() => homeApi.acknowledgeAlert(token, homeId, alertId)),
+    acknowledge: (alertId) =>
+      run(async () => {
+        await homeApi.acknowledgeAlert(token, homeId, alertId)
+        markAlertRead(alertId)
+      }),
     goodNight: () => run(() => homeApi.runGoodNight(token, homeId)),
     undo: () => run(() => homeApi.undoLastCommand(token, homeId)),
     turnOffArea: (areaId) => run(() => homeApi.turnOffArea(token, homeId, areaId)),
@@ -91,6 +95,7 @@ export default function DashboardPage() {
           alert={unacknowledged}
           canAcknowledge={!isGuest}
           onAcknowledge={actions.acknowledge}
+          onView={markAlertRead}
           busy={busy}
         />
       ) : (

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import AuthLayout from './layouts/AuthLayout.jsx'
+import AlertsPage from './pages/AlertsPage.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import AutomationsPage from './pages/AutomationsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
       { path: 'automations', element: <AutomationsPage /> },
       { path: 'automations/new', element: <RuleEditorPage /> },
       { path: 'automations/:ruleId', element: <RuleEditorPage /> },
+      { path: 'alerts', element: <AlertsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

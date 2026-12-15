@@ -59,10 +59,26 @@ export const alertSchema = z.object({
   createdAt: z.string(),
   escalated: z.boolean(),
   acknowledged: z.boolean(),
+  // acknowledgedBy / resolvedBy are user ids, or "system" when the backend closed the alert
+  // itself (the device came back from FAULT or OFFLINE).
   acknowledgedBy: z.string().nullable(),
   resolved: z.boolean(),
+  resolvedBy: z.string().nullish(),
+  resolvedAt: z.string().nullish(),
 })
 export const alertsSchema = z.array(alertSchema)
+
+// GET /notifications → the caller's own, across all their households, newest first.
+// Only critical alerts notify (owners first, every member once escalated).
+export const notificationSchema = z.object({
+  id: z.string(),
+  homeId: z.string(),
+  alertId: z.string().nullable(),
+  message: z.string(),
+  createdAt: z.string(),
+  read: z.boolean(),
+})
+export const notificationsSchema = z.array(notificationSchema)
 
 // A scene's step, in run order. SET steps carry settingKey (brightness | setpoint) and
 // settingValue as a string ("20", "23.5").
