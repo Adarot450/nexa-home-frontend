@@ -14,6 +14,9 @@ import {
   subscriptionSchema,
   subscriptionsSchema,
   roomSchema,
+  ruleRunsSchema,
+  ruleSchema,
+  rulesSchema,
   sceneSchema,
   undoResponseSchema,
   vendorCatalogSchema,
@@ -51,6 +54,15 @@ export function fetchVendors(token, { signal } = {}) {
 // OWNER or MEMBER
 export function fetchScenes(token, homeId, { signal } = {}) {
   return apiRequest(`${home(homeId)}/scenes`, { token, signal, schema: scenesSchema })
+}
+
+export function fetchRules(token, homeId, { signal } = {}) {
+  return apiRequest(`${home(homeId)}/rules`, { token, signal, schema: rulesSchema })
+}
+
+// Newest first; limit is 1-200.
+export function fetchRuleHistory(token, homeId, limit, { signal } = {}) {
+  return apiRequest(`${home(homeId)}/rule-history?limit=${limit}`, { token, signal, schema: ruleRunsSchema })
 }
 
 export function fetchCommands(token, homeId, { signal } = {}) {
@@ -126,6 +138,26 @@ export function turnOnArea(token, homeId, areaId) {
 
 export function undoLastCommand(token, homeId) {
   return apiRequest(`${home(homeId)}/undo`, { method: 'POST', token, schema: undoResponseSchema })
+}
+
+// Automation rules, OWNER or MEMBER. body: { name, trigger, conditions, actions, cooldownSeconds,
+// enabled } (see toRuleRequest in lib/automations.js). PUT replaces the whole rule.
+const rule = (ruleId) => `/rules/${encodeURIComponent(ruleId)}`
+
+export function createRule(token, homeId, body) {
+  return apiRequest(`${home(homeId)}/rules`, { method: 'POST', body, token, schema: ruleSchema })
+}
+
+export function updateRule(token, ruleId, body) {
+  return apiRequest(rule(ruleId), { method: 'PUT', body, token, schema: ruleSchema })
+}
+
+export function setRuleEnabled(token, ruleId, enabled) {
+  return apiRequest(`${rule(ruleId)}/enabled?enabled=${enabled}`, { method: 'PATCH', token, schema: ruleSchema })
+}
+
+export function deleteRule(token, ruleId) {
+  return apiRequest(rule(ruleId), { method: 'DELETE', token })
 }
 
 // OWNER or MEMBER. body: { vendor, kind, name, roomId, params? } (params values are strings).

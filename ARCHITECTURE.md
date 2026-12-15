@@ -26,9 +26,9 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, ScenesPage, HistoryPage, NotFoundPage)
+                        RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
-                        Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented) and styles.js (shared CARD / OVERLINE /
+                        Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
   components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
                         (used by RootLayout)
@@ -39,10 +39,12 @@ src/
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
                         StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
                         GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
-                        components/history: CommandTable)
+                        components/history: CommandTable; components/automations: RuleList, RuleSummary,
+                        RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
+                        ConditionRow, AddConditionMenu, RuleAside, fields)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
@@ -51,9 +53,11 @@ src/
                         group tree, ungrouped devices, counts), scenes.js (pure helpers for the scene step editor:
                         actions per device kind, API step ↔ editor step, skip warnings),
                         history.js (pure helpers for Command history: range filter, command titles and icons, times),
+                        automations.js (pure helpers for Automations and the rule editor: options, API rule ↔ form,
+                        When / If / Then phrases, rule-run figures),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js)
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js)
 ```
 
 Rules:
@@ -187,6 +191,7 @@ Rules:
 - Status and severity tokens are ported too: `off`, `offline`, `info`, `warning`, `critical` (+ `-soft`),
   `on-critical` (text on a critical fill), `light-on` (+ `-soft`, a lit bulb's icon tile), and radius
   `rounded-card` (16px).
+- Rule builder keys: `rule-when` and `rule-if` (+ `-soft`) colour the WHEN and IF labels; THEN uses the accent.
 
 ## Routes
 
@@ -200,10 +205,11 @@ Rules:
 | `/rooms` | private | `RootLayout` → `RoomsPage` |
 | `/scenes` | private | `RootLayout` → `ScenesPage` |
 | `/history` | private | `RootLayout` → `HistoryPage` |
+| `/automations` | private | `RootLayout` → `AutomationsPage` |
+| `/automations/new`, `/automations/:ruleId` | private | `RootLayout` → `RuleEditorPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households,
-Automations, Rule editor, Alerts, Energy, Household settings and
+The design also has Households, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
@@ -372,6 +378,39 @@ backend has no password reset (see Known gaps).
   rows (rules act on devices directly, not through the undo stack), per-row detail lines
   (e.g. "AC setpoints to 22 °C", "3 steps") and the "you'll be asked before it's overwritten"
   conflict prompt (the backend doesn't detect conflicts).
+
+## Automations (`/automations`) and the rule editor
+
+- Built from the design's *Automation rules + rule history* and *Rule editor* artboards. Owners and
+  members only (guests get a short message, as on Scenes, and nothing is loaded for them).
+- Automations: `useAutomationsData` loads `GET /homes/{id}/rules`, the latest 200 rule runs
+  (`GET /homes/{id}/rule-history?limit=200`, the backend's maximum) and `/floors` (device names) in
+  parallel. Each rule shows an enable switch (`PATCH /rules/{id}/enabled`, through `useHomeAction`),
+  its When / If / Then summary, and its latest run's result and time from the loaded runs ("no
+  recent runs" if none). The header's "fired N times today" counts the loaded runs. Rule history
+  filters the loaded runs on the client: one rule or the whole home, and All / Failed (Failed =
+  FAILED or PARTIAL). No push says a rule ran, so a device push or a reconnect refetches.
+- Rule editor: a separate route, as in the design (`/automations/new`, `/automations/:ruleId`).
+  `useRuleEditorData` loads the rules (there is no single-rule GET, so the page picks one; an
+  unknown id shows "Rule not found") and `/floors`, kept live with `useLiveFloors`. Saving
+  (`POST /homes/{id}/rules` or `PUT /rules/{id}`, which replaces the whole rule) or deleting
+  (`DELETE /rules/{id}`, with a confirm step) goes back to Automations.
+- The form mirrors `RuleRequest` and `RuleService.validateRequest` (`ruleFormSchema`): a trigger
+  (sensor reading: a sensor, one of its metrics, operator, threshold; time of day: HH:mm and days,
+  Cairo time; device event: a device and the status it changes to), optional conditions (device
+  state, device healthy, time range, recent motion, total home power; time range and total power
+  can be added once) and at least one action. Actions reuse the scene step row (`StepRow` with
+  `noun="Action"` and `actionWarning`), since they are the same device + action pairs. The
+  backend's own errors (e.g. a device from another home) show in the form's alert with their code.
+- Cooldown defaults to 300 s for a new rule (our choice): with 0, a sensor rule would fire on every
+  reading (about every 5 s). The trigger keeps every type's fields, so switching type and back loses
+  nothing; only the picked type's fields are sent.
+- Live hints: the sensor trigger shows the sensor's current reading and whether the trigger matches
+  now; the total-power condition shows the home's live draw; actions warn when their device is
+  FAULT or OFFLINE (the action would fail and the run be PARTIAL or FAILED).
+- Left out on purpose (no data or endpoint): the design's "Test with live values" checklist (the
+  recent-motion condition needs motion history the frontend doesn't have), the rule options (⋯)
+  menu (delete is in the editor), and per-rule "fired today" counts beyond the latest 200 runs.
 
 ## Known gaps / open decisions
 

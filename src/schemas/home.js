@@ -101,6 +101,65 @@ export const dailyEnergySchema = z.array(
   z.object({ date: z.string(), kwh: z.number(), costEgp: z.number() }),
 )
 
+// Automation rules (GET /homes/{homeId}/rules, and the body of POST/PUT /rules). Fields a
+// type doesn't use come back null. `days` are Java DayOfWeek names; empty = every day.
+const operatorSchema = z.enum(['GREATER_THAN', 'LESS_THAN', 'EQUALS'])
+
+export const ruleTriggerSchema = z.object({
+  type: z.enum(['SENSOR', 'TIME', 'DEVICE_EVENT']),
+  deviceId: z.string().nullish(),
+  metric: z.string().nullish(),
+  operator: operatorSchema.nullish(),
+  threshold: z.number().nullish(),
+  status: deviceStatusSchema.nullish(),
+  time: z.string().nullish(),
+  days: z.array(z.string()).default([]),
+})
+
+export const ruleConditionSchema = z.object({
+  type: z.enum(['STATE', 'HEALTHY', 'TIME_RANGE', 'RECENT_MOTION', 'TOTAL_POWER']),
+  deviceId: z.string().nullish(),
+  metric: z.string().nullish(),
+  operator: operatorSchema.nullish(),
+  value: z.number().nullish(),
+  fromTime: z.string().nullish(),
+  toTime: z.string().nullish(),
+  windowSeconds: z.number().nullish(),
+  expectRecent: z.boolean().nullish(),
+})
+
+export const ruleActionSchema = z.object({
+  type: z.enum(['ON', 'OFF', 'SETTING']),
+  deviceId: z.string(),
+  settingKey: z.string().nullish(),
+  settingValue: z.number().nullish(),
+})
+
+export const ruleSchema = z.object({
+  id: z.string(),
+  homeId: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  cooldownSeconds: z.number(),
+  trigger: ruleTriggerSchema,
+  conditions: z.array(ruleConditionSchema).default([]),
+  actions: z.array(ruleActionSchema),
+})
+export const rulesSchema = z.array(ruleSchema)
+
+// GET /homes/{homeId}/rule-history → rule runs, newest first. `details` lists what each action
+// did, "; "-separated, failed ones prefixed "FAILED: ".
+export const ruleRunsSchema = z.array(
+  z.object({
+    ruleId: z.string(),
+    ruleName: z.string(),
+    cause: z.string().nullable(),
+    result: z.enum(['SUCCESS', 'PARTIAL', 'FAILED']),
+    details: z.string().nullable(),
+    firedAt: z.string(),
+  }),
+)
+
 // GET /households/{id}: `permissions` is set for guests only.
 export const householdDetailSchema = z.object({
   id: householdIdSchema,

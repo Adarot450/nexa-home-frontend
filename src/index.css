@@ -42,6 +42,11 @@
   --member-soft: #e2ebfc;
   --guest: #865600;
   --guest-soft: #fbf0d8;
+  /* Rule builder block keys (WHEN / IF); THEN uses the accent */
+  --rule-when: #1d4fb0;
+  --rule-when-soft: #e4ecfd;
+  --rule-if: #7f4a00;
+  --rule-if-soft: #fbefd6;
   --e-1: 0 1px 2px rgba(16, 24, 32, 0.06), 0 1px 1px rgba(16, 24, 32, 0.04);
   --e-2: 0 4px 14px rgba(16, 24, 32, 0.08), 0 1px 3px rgba(16, 24, 32, 0.06);
   --e-3: 0 18px 48px rgba(16, 24, 32, 0.18), 0 4px 12px rgba(16, 24, 32, 0.08);
@@ -86,6 +91,10 @@
   --member-soft: #14264a;
   --guest: #ebbb5c;
   --guest-soft: #382b10;
+  --rule-when: #8db7ff;
+  --rule-when-soft: #14264a;
+  --rule-if: #f6c565;
+  --rule-if-soft: #392a0d;
   --e-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --e-2: 0 6px 18px rgba(0, 0, 0, 0.45);
   --e-3: 0 22px 60px rgba(0, 0, 0, 0.6);
@@ -130,6 +139,10 @@
   --color-member-soft: var(--member-soft);
   --color-guest: var(--guest);
   --color-guest-soft: var(--guest-soft);
+  --color-rule-when: var(--rule-when);
+  --color-rule-when-soft: var(--rule-when-soft);
+  --color-rule-if: var(--rule-if);
+  --color-rule-if-soft: var(--rule-if-soft);
 
   --shadow-e1: var(--e-1);
   --shadow-e2: var(--e-2);

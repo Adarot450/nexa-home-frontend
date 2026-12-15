@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import AuthLayout from './layouts/AuthLayout.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
+import AutomationsPage from './pages/AutomationsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeviceDetailPage from './pages/DeviceDetailPage.jsx'
 import DevicesPage from './pages/DevicesPage.jsx'
@@ -9,6 +10,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import RoomsPage from './pages/RoomsPage.jsx'
+import RuleEditorPage from './pages/RuleEditorPage.jsx'
 import ScenesPage from './pages/ScenesPage.jsx'
 import {
   redirectIfAuthenticatedLoader,
@@ -44,6 +46,9 @@ export const router = createBrowserRouter([
       { path: 'rooms', element: <RoomsPage /> },
       { path: 'scenes', element: <ScenesPage /> },
       { path: 'history', element: <HistoryPage /> },
+      { path: 'automations', element: <AutomationsPage /> },
+      { path: 'automations/new', element: <RuleEditorPage /> },
+      { path: 'automations/:ruleId', element: <RuleEditorPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

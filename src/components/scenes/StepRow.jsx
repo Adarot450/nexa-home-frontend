@@ -13,6 +13,8 @@ import Icon from '../ui/Icon.jsx'
 
 // One step in the scene editor: device, action and (for Set…) its value, with move up/down
 // and remove. A warning says when the backend would skip it right now (FAULT, OFFLINE, removed).
+// The rule editor reuses it for its actions: `noun` names the row in labels ("Action 2 device")
+// and `warningFor(device, op)` gives its own wording.
 
 const SELECT =
   'h-9 min-w-0 cursor-pointer rounded-input border bg-surface px-2.5 text-control text-ink focus:border-accent focus:ring-3 focus:ring-accent-soft focus:outline-none'
@@ -70,9 +72,23 @@ function BrightnessValue({ value, label, onChange }) {
   )
 }
 
-export default function StepRow({ step, index, count, device, groups, error, onChange, onRemove, onMove }) {
+export default function StepRow({
+  step,
+  index,
+  count,
+  device,
+  groups,
+  error,
+  noun = 'Step',
+  warningFor = stepWarning,
+  onChange,
+  onRemove,
+  onMove,
+}) {
   const n = index + 1
-  const warning = step.deviceId ? stepWarning(device, step.op) : null
+  const label = `${noun} ${n}`
+  const lower = label.toLowerCase()
+  const warning = step.deviceId ? warningFor(device, step.op) : null
   const pickDevice = (id) => onChange(withDevice(step, groups.flatMap((g) => g.devices).find((d) => d.id === id)))
   const setValue = (value) => onChange({ ...step, value })
 
@@ -85,7 +101,7 @@ export default function StepRow({ step, index, count, device, groups, error, onC
           <select
             value={step.deviceId}
             onChange={(event) => pickDevice(event.target.value)}
-            aria-label={`Step ${n} device`}
+            aria-label={`${label} device`}
             aria-invalid={Boolean(error)}
             className={`${SELECT} w-56 ${error ? 'border-fault' : 'border-border-strong'}`}
           >
@@ -108,7 +124,7 @@ export default function StepRow({ step, index, count, device, groups, error, onC
           <select
             value={step.op}
             onChange={(event) => onChange(withOp(step, event.target.value))}
-            aria-label={`Step ${n} action`}
+            aria-label={`${label} action`}
             className={`${SELECT} w-40 border-border-strong`}
           >
             {opsFor(device.kind).map((op) => (
@@ -119,25 +135,25 @@ export default function StepRow({ step, index, count, device, groups, error, onC
           </select>
         )}
         {device && step.op === 'SET_BRIGHTNESS' && (
-          <BrightnessValue value={step.value} label={`Step ${n} brightness`} onChange={setValue} />
+          <BrightnessValue value={step.value} label={`${label} brightness`} onChange={setValue} />
         )}
         {device && step.op === 'SET_SETPOINT' && (
-          <SetpointValue value={step.value} label={`Step ${n} setpoint`} onChange={setValue} />
+          <SetpointValue value={step.value} label={`${label} setpoint`} onChange={setValue} />
         )}
         <div className="ml-auto flex items-center gap-0.5">
-          <button type="button" className={ICON_BUTTON} aria-label={`Move step ${n} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+          <button type="button" className={ICON_BUTTON} aria-label={`Move ${lower} up`} disabled={index === 0} onClick={() => onMove(-1)}>
             <Icon name="chev-up" size={16} />
           </button>
           <button
             type="button"
             className={ICON_BUTTON}
-            aria-label={`Move step ${n} down`}
+            aria-label={`Move ${lower} down`}
             disabled={index === count - 1}
             onClick={() => onMove(1)}
           >
             <Icon name="chev-down" size={16} />
           </button>
-          <button type="button" className={ICON_BUTTON} aria-label={`Remove step ${n}`} onClick={onRemove}>
+          <button type="button" className={ICON_BUTTON} aria-label={`Remove ${lower}`} onClick={onRemove}>
             <Icon name="x" size={16} />
           </button>
         </div>
