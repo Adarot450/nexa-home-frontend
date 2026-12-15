@@ -1,7 +1,7 @@
 // Pure functions that merge live pushes into data loaded over REST. No React.
-// Room and floor watts are the sum of their devices' watts, as the backend computes them.
+// Room and floor watts are the sum of their devices' watts (see lib/floors.js).
 
-const sumWatts = (devices) => devices.reduce((sum, d) => sum + d.powerWatts, 0)
+import { sumWatts } from './floors.js'
 
 function mapDevice(floors, deviceId, update) {
   let found = false

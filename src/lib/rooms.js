@@ -17,20 +17,13 @@ export function selectedRoom(floors, roomId) {
   return floor ? { room: floor.rooms[0], floor } : null
 }
 
-// A room's groups as a tree: [{ group, devices, children: [...] }], top-level groups first.
-// A group whose parent is missing is shown at the top level rather than lost.
-export function groupTree(room) {
+// A room's groups with their devices: [{ group, devices }]. Groups don't nest.
+export function roomGroups(room) {
   const byId = new Map(room.devices.map((d) => [d.id, d]))
-  const ids = new Set(room.groups.map((g) => g.id))
-  const build = (parentId) =>
-    room.groups
-      .filter((g) => (parentId ? g.parentId === parentId : !g.parentId || !ids.has(g.parentId)))
-      .map((group) => ({
-        group,
-        devices: group.deviceIds.map((id) => byId.get(id)).filter(Boolean),
-        children: build(group.id),
-      }))
-  return build(null)
+  return room.groups.map((group) => ({
+    group,
+    devices: group.deviceIds.map((id) => byId.get(id)).filter(Boolean),
+  }))
 }
 
 // Devices in the room that are in no group (the only ones a new group can take).

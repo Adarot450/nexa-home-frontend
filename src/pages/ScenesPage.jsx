@@ -87,13 +87,13 @@ export default function ScenesPage() {
   const picked = selectedId === NEW ? null : (scenes.find((s) => s.id === selectedId) ?? scenes[0] ?? null)
   const creating = selectedId === NEW || !picked
 
+  // The backend can't update a scene, so saving changes creates the new version, then deletes
+  // the old one (in that order, so a failure never loses the scene). A failed create shows in
+  // the editor; a failed delete is a toast (the old version is then listed twice).
   async function save(body) {
-    if (!creating) {
-      await homeApi.updateScene(token, homeId, picked.id, body)
-    } else {
-      const scene = await homeApi.createScene(token, homeId, body)
-      setSelectedId(scene.id)
-    }
+    const scene = await homeApi.createScene(token, homeId, body)
+    if (!creating) await run(() => homeApi.deleteScene(token, homeId, picked.id))
+    setSelectedId(scene.id)
     reload()
   }
 

@@ -2,18 +2,12 @@ import { useCallback, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDismiss } from '../../hooks/useDismiss.js'
 import { initials } from '../../lib/initials.js'
+import { HOUSEHOLD_TINT } from '../../lib/roles.js'
 import Icon from '../ui/Icon.jsx'
 import RoleBadge from '../ui/RoleBadge.jsx'
 
 // Household chip in the top bar (design: "Household switcher"). Opens a popover listing
 // all the user's households; picking one makes it the current household.
-
-// Household marks: owner households use the accent, others their role's colour.
-const HOUSEHOLD_TINT = {
-  OWNER: 'bg-accent-soft text-accent',
-  MEMBER: 'bg-member-soft text-member',
-  GUEST: 'bg-guest-soft text-guest',
-}
 
 function HouseholdMark({ household, tint = HOUSEHOLD_TINT.OWNER }) {
   return (

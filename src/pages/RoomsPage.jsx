@@ -93,8 +93,15 @@ export default function RoomsPage() {
     reload()
   }
 
-  const removeFromGroup = (group, device) =>
-    run(() => homeApi.removeFromGroup(token, household.id, group.id, device.id))
+  // A group needs at least one device, so taking out its last one deletes the group.
+  function removeFromGroup(group, device) {
+    const deviceIds = group.deviceIds.filter((id) => id !== device.id)
+    run(() =>
+      deviceIds.length === 0
+        ? homeApi.deleteGroup(token, household.id, group.id)
+        : homeApi.updateGroup(token, household.id, group.id, { name: group.name, deviceIds }),
+    )
+  }
 
   // "Add room" in the header adds to the picked room's floor, else the first floor.
   const addRoomFloorId = current?.floor.id ?? data.floors[0]?.id

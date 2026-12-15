@@ -9,6 +9,7 @@ import DevicesPage from './pages/DevicesPage.jsx'
 import EnergyPage from './pages/EnergyPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import HouseholdPage from './pages/HouseholdPage.jsx'
+import HouseholdsPage from './pages/HouseholdsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
       { path: 'alerts', element: <AlertsPage /> },
       { path: 'energy', element: <EnergyPage /> },
       { path: 'household', element: <HouseholdPage /> },
+      { path: 'households', element: <HouseholdsPage /> },
       { path: 'subscriptions', element: <SubscriptionsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

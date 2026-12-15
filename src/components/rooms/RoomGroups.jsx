@@ -1,15 +1,15 @@
-import { groupTree, ungroupedDevices } from '../../lib/rooms.js'
+import { roomGroups, ungroupedDevices } from '../../lib/rooms.js'
 import { plural } from '../../lib/devices.js'
 import Icon from '../ui/Icon.jsx'
 import { CARD, buttonClass } from '../ui/styles.js'
 import GroupNode from './GroupNode.jsx'
 import NewGroupForm from './NewGroupForm.jsx'
 
-// Rooms & groups › the picked room: its device groups (nested under their parent group),
+// Rooms & groups › the picked room: its device groups,
 // the New group form, and the devices that are in no group.
 
 export default function RoomGroups({ room, floor, canEdit, busy, creating, onNewGroup, onCancel, onCreateGroup, onRemove }) {
-  const tree = groupTree(room)
+  const groups = roomGroups(room)
   const ungrouped = ungroupedDevices(room)
   return (
     <section className={`${CARD} self-start`} aria-labelledby="room-groups-title">
@@ -19,7 +19,7 @@ export default function RoomGroups({ room, floor, canEdit, busy, creating, onNew
             {room.name}
           </h2>
           <p className="text-small text-muted">
-            {floor.name} · {plural(room.devices.length, 'device')} · groups can nest under a parent group
+            {floor.name} · {plural(room.devices.length, 'device')} · a device is in at most one group
           </p>
         </div>
         {canEdit && !creating && (
@@ -30,14 +30,13 @@ export default function RoomGroups({ room, floor, canEdit, busy, creating, onNew
         )}
       </div>
       <div className="flex flex-col gap-4 p-5">
-        {tree.length === 0 && !creating && <p className="text-small text-muted">No groups in this room yet.</p>}
-        {tree.map((node) => (
+        {groups.length === 0 && !creating && <p className="text-small text-muted">No groups in this room yet.</p>}
+        {groups.map((node) => (
           <GroupNode key={node.group.id} node={node} canEdit={canEdit} busy={busy} onRemove={onRemove} />
         ))}
         {creating && (
           <NewGroupForm
             key={room.id}
-            groups={room.groups}
             devices={ungrouped}
             onSubmit={onCreateGroup}
             onCancel={onCancel}

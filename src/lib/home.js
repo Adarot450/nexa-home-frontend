@@ -7,8 +7,7 @@ import {
   deviceHistorySchema,
   deviceSchema,
   energyPolicySchema,
-  floorSchema,
-  floorsSchema,
+  devicesSchema,
   groupSchema,
   householdDetailSchema,
   notificationSchema,
@@ -16,15 +15,19 @@ import {
   scenesSchema,
   subscriptionSchema,
   subscriptionsSchema,
-  roomSchema,
   ruleRunsSchema,
   ruleSchema,
   rulesSchema,
+  topologyFloorSchema,
+  topologyRoomSchema,
+  topologySchema,
+  sceneDetailSchema,
   sceneSchema,
   undoResponseSchema,
   vendorCatalogSchema,
 } from '../schemas/home.js'
 import { apiRequest } from './api.js'
+import { buildFloors } from './floors.js'
 
 // API calls for one home (household): its device tree, alerts, scenes, commands
 // and energy. Each takes the session token first, like fetchMe.
@@ -32,9 +35,15 @@ import { apiRequest } from './api.js'
 const home = (homeId) => `/homes/${encodeURIComponent(homeId)}`
 const device = (deviceId) => `/devices/${encodeURIComponent(deviceId)}`
 
-// Any member
-export function fetchFloors(token, homeId, { signal } = {}) {
-  return apiRequest(`${home(homeId)}/floors`, { token, signal, schema: floorsSchema })
+// Any member. The house tree the pages use (floors → rooms → devices and groups, with watts
+// summed per room and floor), joined from the topology and the device list, which the backend
+// sends apart.
+export async function fetchFloors(token, homeId, { signal } = {}) {
+  const [topology, devices] = await Promise.all([
+    apiRequest(`${home(homeId)}/floors`, { token, signal, schema: topologySchema }),
+    apiRequest(`${home(homeId)}/devices`, { token, signal, schema: devicesSchema }),
+  ])
+  return buildFloors(topology, devices)
 }
 
 export function fetchAlerts(token, homeId, { signal } = {}) {
@@ -69,7 +78,7 @@ export function fetchRuleHistory(token, homeId, limit, { signal } = {}) {
 }
 
 export function fetchCommands(token, homeId, { signal } = {}) {
-  return apiRequest(`${home(homeId)}/commands`, { token, signal, schema: commandsSchema })
+  return apiRequest(`${home(homeId)}/history`, { token, signal, schema: commandsSchema })
 }
 
 export function fetchEnergyPolicy(token, homeId, { signal } = {}) {
@@ -112,19 +121,19 @@ export function runScene(token, homeId, sceneId) {
   })
 }
 
-// Scenes, OWNER or MEMBER. body: { name, steps: [{ deviceId, action, settingKey?, settingValue? }] }.
-// PUT replaces every step.
-export function createScene(token, homeId, body) {
-  return apiRequest(`${home(homeId)}/scenes`, { method: 'POST', body, token, schema: sceneSchema })
+// One scene with its steps, in run order.
+export function fetchScene(token, homeId, sceneId, { signal } = {}) {
+  return apiRequest(`${home(homeId)}/scenes/${encodeURIComponent(sceneId)}`, {
+    token,
+    signal,
+    schema: sceneDetailSchema,
+  })
 }
 
-export function updateScene(token, homeId, sceneId, body) {
-  return apiRequest(`${home(homeId)}/scenes/${encodeURIComponent(sceneId)}`, {
-    method: 'PUT',
-    body,
-    token,
-    schema: sceneSchema,
-  })
+// Scenes, OWNER or MEMBER. body: { name, steps: [{ deviceId, action, settingKey?, settingValue? }] }.
+// There is no update: a changed scene is saved as a new one (see ScenesPage).
+export function createScene(token, homeId, body) {
+  return apiRequest(`${home(homeId)}/scenes`, { method: 'POST', body, token, schema: sceneSchema })
 }
 
 export function deleteScene(token, homeId, sceneId) {
@@ -192,7 +201,7 @@ export function addDevice(token, homeId, body) {
 
 // Rooms & groups, OWNER or MEMBER.
 export function addFloor(token, homeId, name) {
-  return apiRequest(`${home(homeId)}/floors`, { method: 'POST', body: { name }, token, schema: floorSchema })
+  return apiRequest(`${home(homeId)}/floors`, { method: 'POST', body: { name }, token, schema: topologyFloorSchema })
 }
 
 export function addRoom(token, homeId, floorId, name) {
@@ -200,11 +209,11 @@ export function addRoom(token, homeId, floorId, name) {
     method: 'POST',
     body: { name },
     token,
-    schema: roomSchema,
+    schema: topologyRoomSchema,
   })
 }
 
-// body: { name, deviceIds, parentGroupId? }. Devices must be in the room and in no other group.
+// body: { name, deviceIds } (at least one device). Devices must be in the room and in no other group.
 export function addGroup(token, homeId, roomId, body) {
   return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}/groups`, {
     method: 'POST',
@@ -214,11 +223,19 @@ export function addGroup(token, homeId, roomId, body) {
   })
 }
 
-export function removeFromGroup(token, homeId, groupId, deviceId) {
-  return apiRequest(
-    `${home(homeId)}/groups/${encodeURIComponent(groupId)}/devices/${encodeURIComponent(deviceId)}`,
-    { method: 'DELETE', token },
-  )
+// Replaces the group's name and devices (at least one), with the same rules as addGroup.
+export function updateGroup(token, homeId, groupId, body) {
+  return apiRequest(`${home(homeId)}/groups/${encodeURIComponent(groupId)}`, {
+    method: 'PUT',
+    body,
+    token,
+    schema: groupSchema,
+  })
+}
+
+// Only ungroups its devices; they stay in their room.
+export function deleteGroup(token, homeId, groupId) {
+  return apiRequest(`${home(homeId)}/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE', token })
 }
 
 export function setDevicePower(token, deviceId, on) {

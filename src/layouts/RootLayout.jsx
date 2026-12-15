@@ -13,7 +13,8 @@ import { getTheme, saveTheme } from '../lib/theme.js'
 // household with useOutletContext().household (undefined until the user has one), and its
 // live events with useOutletContext().feed (listen with useLiveEvents). After the user
 // acknowledges or resolves an alert, pages call useOutletContext().markAlertRead(alertId) so
-// its notifications stop showing as unread.
+// its notifications stop showing as unread. useOutletContext().selectHousehold(id) makes another
+// household current (Your households).
 export default function RootLayout() {
   const { user, households } = useRouteLoaderData('root')
   const navigate = useNavigate()
@@ -77,7 +78,9 @@ export default function RootLayout() {
           id="main-content"
           className="flex w-full max-w-340 flex-col gap-6 p-6 wide:px-8 wide:pt-7 wide:pb-12"
         >
-          <Outlet context={{ household, feed, liveStatus, markAlertRead: notifications.markAlertRead }} />
+          <Outlet
+            context={{ household, feed, liveStatus, markAlertRead: notifications.markAlertRead, selectHousehold }}
+          />
         </main>
       </div>
     </div>

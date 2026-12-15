@@ -27,7 +27,7 @@ src/
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
                         RoomsPage, ScenesPage, HistoryPage, AutomationsPage, RuleEditorPage, AlertsPage, EnergyPage,
-                        HouseholdPage, SubscriptionsPage, NotFoundPage)
+                        HouseholdPage, HouseholdsPage, SubscriptionsPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented, ConfirmDelete) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -45,10 +45,11 @@ src/
                         ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
                         components/energy: PolicyCards, CompareCard, TopConsumers, DailyChart;
                         components/household: MembersCard, InviteForm, GuestPermissionsCard, GeneralCard, DangerZone;
-                        components/subscriptions: SubscriptionGroup, SubscriptionRow)
+                        components/subscriptions: SubscriptionGroup, SubscriptionRow;
+                        components/households: HouseholdCard, CreateHouseholdForm)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useSubscriptionsData.js, useHomeAction.js, useHomeFeed.js,
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useSubscriptionsData.js, useHouseholdsOverview.js, useHomeAction.js, useHomeFeed.js,
                         useFollowFeed.js, useLiveFloors.js,
                         useNotifications.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
@@ -65,11 +66,13 @@ src/
                         times, device locations),
                         energy.js (pure helpers for the Energy page: policy order and effects, savings, live top
                         consumers, Away's device count, chart axes and day totals),
+                        floors.js (builds the house tree from the topology and the device list, watt sums),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js,
                         household.js (current household id, and the Household settings API calls),
                         members.js (pure helpers for Household settings: access lines, guest permissions ↔ form),
                         subscriptions.js (pure helpers for My subscriptions: groups by household, row values, live merges),
-                        roles.js,
+                        households.js (pure helpers for Your households: each card's counts, live draw and badge),
+                        roles.js (role tints, and the household mark tints shared by the switcher and Your households),
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js, rules.js, household.js)
 ```
@@ -101,13 +104,13 @@ Rules:
   nothing is hidden.
 - **Current household:** the top bar's household chip (`HouseholdMenu`) opens a "Switch household"
   popover listing every household from `/me` (name, member count, role, a check on the current one)
-  and a "Create household" link to `/households` (not built yet). Picking one makes it current.
+  and a "Create household" link to `/households` (Your households). Picking one makes it current.
   - Only its **id** is saved, in `localStorage` (`nexa.household`, checked with `householdIdSchema`)
     so it survives reloads (`lib/household.js`). The household itself always comes from `/me`.
   - `RootLayout` works out the current household on every render: the picked id, else the saved
     one, else the first. A saved id the user no longer belongs to falls back to the first.
   - Pages read it with `useOutletContext().household` (undefined when the user has none). The
-    sidebar's role rules use its `myRole`.
+    sidebar's role rules use its `myRole`. Pages switch it with `useOutletContext().selectHousehold(id)`.
   - With no households the chip is a "Create or join a household" link instead.
 - Popovers (household switcher, account menu) close on an outside click or Escape via
   `hooks/useDismiss.js`.
@@ -224,12 +227,12 @@ Rules:
 | `/alerts` | private | `RootLayout` → `AlertsPage` |
 | `/energy` | private | `RootLayout` → `EnergyPage` |
 | `/household` | private | `RootLayout` → `HouseholdPage` |
+| `/households` | private | `RootLayout` → `HouseholdsPage` |
 | `/subscriptions` | private | `RootLayout` → `SubscriptionsPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has a Households screen. It isn't built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
-the design's "create a household or join one by invite" step comes with the Households
-screen. The design's "Forgot?" link was left out on purpose, because the
+After sign-up the user goes to `/` (or `?redirectTo=`). With no household yet, the top bar's chip
+links to `/households` to create one. The design's "Forgot?" link was left out on purpose, because the
 backend has no password reset (see Known gaps).
 
 ## Live updates
@@ -243,6 +246,12 @@ backend has no password reset (see Known gaps).
   `useLiveEvents(feed, handler)`; `useOutletContext().liveStatus` is `connecting | live | reconnecting`.
 - Events: `device`, `reading`, `alert`, and `reconnected` (pushes may have been missed during the
   drop, so pages refetch).
+- **The house tree** (`floors`, used by most pages) is built on the client: `fetchFloors` loads
+  `GET /homes/{id}/floors` (topology only: floors → rooms → groups) and `GET /homes/{id}/devices`
+  in parallel, and `buildFloors` (`lib/floors.js`) puts each device in its room and sums the watts
+  per room and floor. Pages get the same `floors → rooms → { devices, groups, totalWatts }` shape as
+  when the backend sent it whole. (`GET /homes/{id}/tree` has power per node too, but not the
+  device details the cards need.)
 - Merging is done by pure functions in `lib/liveUpdates.js`. Room and floor watts are recomputed
   as the sum of their devices, as the backend does. A device the page hasn't loaded in that room
   (new, or moved) triggers a refetch instead.
@@ -260,12 +269,13 @@ backend has no password reset (see Known gaps).
   (the other endpoints return 403 to guests).
 - Actions go through `useHomeAction`: one at a time (buttons disable while it runs), a failure
   shows a `Toast` with the backend's message and code, and the data is refetched afterwards.
-- Owners/members: critical-alert banner with Acknowledge, Undo (top of `/commands`), Good Night,
+- Owners/members: critical-alert banner with Acknowledge, Undo (top of `/history`), Good Night,
   four stat tiles, the house → floors → rooms overview, quick scenes (first 3) and open alerts.
-  Each floor and room has one power button (`AreaPowerButton`): "Turn off" while any light or AC
-  in it is on, "Turn on" when they're all off, disabled when none can be switched (only faulty or
+  Each floor and room has one power button (`AreaPowerButton`): "Turn off" while any device in it
+  is on, "Turn on" when they're all off, disabled when none can be switched (only faulty or
   offline ones). It calls `POST /homes/{id}/areas/{areaId}/off` or `/on`; either is one undoable
-  command. Plugs and sensors are never switched by it. Guests: an access banner, device cards for their rooms (power switch and
+  command. The backend switches every kind of device in the area, plugs included (Good Night
+  still switches only lights and ACs). Guests: an access banner, device cards for their rooms (power switch and
   brightness only on the devices their permissions allow, the rest read-only), other rooms as
   locked tiles, and alerts read-only.
 - Data loading is shared with the devices page: `useHouseholdData(householdId, role, load)` (the
@@ -325,44 +335,44 @@ backend has no password reset (see Known gaps).
 
 ## Rooms & groups (`/rooms`)
 
-- Built from the design's *Rooms & groups* artboard. Data: `useRoomsData` loads `/floors` only; each
-  room now carries its `groups` (`{ id, name, parentId, deviceIds }`, `groupSchema`). Any member can
-  read it; live pushes via `useLiveFloors`.
+- Built from the design's *Rooms & groups* artboard. Data: `useRoomsData` loads the house tree only
+  (see *Live updates*); each room carries its `groups` (`{ id, name, deviceIds }`, `groupSchema`).
+  Any member can read it; live pushes via `useLiveFloors`.
 - Left: the Floors card (floors → rooms, device count and live watts). Picking a room (page state,
   not in the URL; defaults to the first room) shows its groups on the right.
-- Right: the room's groups as a tree (`groupTree` in `lib/rooms.js`; subgroups nest inside their
-  parent, a group whose parent is missing shows at the top level), each device with its status and
-  a Remove button, then the New group form and the "Ungrouped:" line.
+- Right: the room's groups (`roomGroups` in `lib/rooms.js`; groups don't nest), each device with
+  its status and a Remove button, then the New group form and the "Ungrouped:" line.
 - Owners and members: Add floor (`POST /homes/{id}/floors`), Add room on a floor (header button =
   the picked room's floor, or the `+` on any floor row; `POST /floors/{floorId}/rooms`, then the new
-  room is picked), New group (name, optional parent group in the same room, devices;
-  `POST /rooms/{roomId}/groups`) and Remove a device from a group
-  (`DELETE /groups/{groupId}/devices/{deviceId}`, through `useHomeAction`). Guests see it read-only.
+  room is picked), New group (name and at least one device; `POST /rooms/{roomId}/groups`) and Remove
+  a device from a group (`PUT /groups/{groupId}` with the remaining devices; removing the last one
+  deletes the group with `DELETE /groups/{groupId}`, since a group needs a device; both through
+  `useHomeAction`). Guests see it read-only.
 - The backend allows a device in **one group per room** only, so the New group form offers only
-  ungrouped devices. (The design shows a lamp in both a group and its subgroup; that can't happen.)
+  ungrouped devices. Groups don't nest, so the design's subgroups aren't built.
 - Names: the backend only requires non-blank; the forms cap them at 60 characters (our choice, the
   same as device names).
-- Left out on purpose (no endpoints): the group options (⋯) menu (rename/delete/move), adding a
-  device to an existing group (only at creation), and renaming or deleting floors and rooms.
+- Not built yet (the endpoints now exist, see `docs/api.md`): the group options (⋯) menu (rename,
+  delete), adding a device to an existing group, and renaming or deleting floors and rooms.
 
 ## Scenes (`/scenes`)
 
 - Built from the design's *Scenes + step builder* artboard. Data: `useScenesData` loads `/scenes`
-  and `/floors` in parallel (the floors feed the device picker; live pushes via `useLiveFloors`
+  (then each scene's steps, `GET /scenes/{id}`, attached as `stepList`) and the house tree in parallel (the floors feed the device picker; live pushes via `useLiveFloors`
   keep the skip warnings current). Owners and members only: guests get a short "Scenes are for
   owners and members" message (for a direct link; the sidebar hides Scenes from them), and nothing is loaded for them.
 - Left: the saved scenes (pick one to edit; Run on each) and the built-in Good Night
   (`POST /scenes/good-night`, not editable). Right: the editor for the picked scene (page state,
   defaults to the first scene) or a new one (New scene; with no scenes the new form shows).
-- **Backend change made for this page:** `SceneDto` now also returns `stepList`
-  (`[{ deviceId, action, settingKey, settingValue }]`, in run order) besides the `steps` count, so
-  the editor can load a scene's steps. `sceneSchema` defaults it to `[]`.
 - A step is device + action: lights Turn on / Turn off / Set brightness (0–100 %), ACs Turn on /
   Turn off / Set setpoint (16–30 °C, 0.5° steps), plugs Turn on / Turn off. Sensors can't be
   picked. SET steps send `settingKey` `brightness` / `setpoint` and `settingValue` as a string.
   The form schema (`sceneFormSchema`) uses an `op` per step (`ON`, `OFF`, `SET_BRIGHTNESS`,
   `SET_SETPOINT`) and `toSceneRequest` maps it to the API shape.
-- Save sends every step (`POST /scenes`, or `PUT /scenes/{id}`, which replaces all steps); Delete
+- Save sends every step (`POST /scenes`). The backend can't update a scene, so saving a changed
+  scene creates the new version and then deletes the old one (create first, so a failure never
+  loses the scene; it gets a new id and moves to the end of the list). If the delete fails, a toast
+  says so and the old version stays listed. Delete
   has a confirm step; Run (in the editor header) runs the saved scene, so it's disabled while there are unsaved
   changes. The name is capped at 60 characters (our choice), at least one step is required.
 - Warnings mirror `SceneService.run`: a step on an OFFLINE device, or on a FAULT device unless it
@@ -375,24 +385,25 @@ backend has no password reset (see Known gaps).
 ## Command history (`/history`)
 
 - Built from the design's *Command history* artboard. Data: `useHistoryData` loads
-  `GET /homes/{id}/commands`, `/floors` (device names) and `GET /households/{id}` (member names
-  and roles) in parallel. Owners and members only: the endpoint is 403 for guests, so they get a
-  short message and nothing is loaded.
-- **The list is the backend's undo stack** (`CommandInvoker`), newest first, each item
-  `{ description, userId, at, deviceIds }` (`deviceIds` added to `commandsSchema`). Only the top
-  command has Undo (`POST /homes/{id}/undo`); an undone command is popped, so it leaves the list.
+  `GET /homes/{id}/history` and `GET /households/{id}` (member names and roles) in parallel.
+  Owners and members only (the backend now lets any member read it, but the sidebar hides the page
+  from guests); guests get a short message and nothing is loaded.
+- **The list is the backend's undo stack** (`CommandInvoker`), newest first, at most 50, each item
+  `{ command, userId, at }`. Only the top command has Undo (`POST /homes/{id}/undo`, which returns
+  `{ undone, command }`); an undone command is popped, so it leaves the list.
 - Range tabs (Today / 7 days / 30 days) filter the loaded list on the client by `at`; they're page
   state, not in the URL. Times are today's `HH:MM:SS`, else "Yesterday 00:58" / "Sun 13 Dec, 11:20".
 - The DTO has no command kind, so `describeCommand` reads it from the description's wording
   (the backend's `describe()` texts): Good Night, `<NAME> policy`, `apply settings {…} to <device>`,
   `turn on/off …` (devices and areas); anything else is shown as a scene.
 - "Who" maps `userId` to the member (a GUEST badge for guests' own commands, "Former member" if they
-  left). "Devices affected" shows up to three names (two chips and "+1"), else a count; a deleted
-  device shows as "Removed device".
+  left).
 - No push says a command ran, so a device push or a reconnect refetches the list.
 - `Segmented` (the design's segmented control) moved from the devices filter bar to `components/ui`.
 - Left out on purpose (no data): the design's UNDONE rows ("Undone by Mona at 14:02"), automation
-  rows (rules act on devices directly, not through the undo stack), per-row detail lines
+  rows (rules act on devices directly, not through the undo stack), the "Devices affected" column
+  (the history items no longer carry device ids), Redo (`POST /homes/{id}/redo` exists; not built
+  yet), per-row detail lines
   (e.g. "AC setpoints to 22 °C", "3 steps") and the "you'll be asked before it's overwritten"
   conflict prompt (the backend doesn't detect conflicts).
 
@@ -553,6 +564,29 @@ backend has no password reset (see Known gaps).
   notify you about status changes (the backend only pushes readings to followers; notifications
   are for critical alerts).
 
+## Your households (`/households`)
+
+- Built from the design's *Household switcher + create* artboard (the switcher popover itself is the
+  top bar's `HouseholdMenu`). Any signed-in user, any role, including someone with no household yet.
+- Cards: every household from `/me`, with its mark, the user's role there, floors · rooms · devices,
+  live draw (hidden for guests, as in the design) and one badge for what most needs attention: open
+  CRITICAL alerts, else FAULT devices, else OFFLINE ones. The current household is outlined. Clicking
+  a card makes it current (`selectHousehold`) and opens the dashboard.
+- Data: `useHouseholdsOverview` loads `/floors` and `/alerts` of every household in parallel (both are
+  open to guests). A household that fails to load says so on its card; the others still show.
+  Only the current household is live: a device or alert push, or a reconnect, refetches. Readings
+  don't, so the watts are as of the last refetch.
+- Create: name (1 to 80 characters, `CreateHouseholdRequest`) and an optional first floor
+  (`createHouseholdFormSchema`). `POST /households`, then `POST /homes/{id}/floors` if a floor was
+  given. The new household becomes current and the page goes to `/`, which re-runs `/me`. If only
+  the floor fails, the page stays, says the household was created and links to Rooms, so the form
+  can't create it twice.
+- Joining: there is no join flow. The backend has no invites; an owner adds an existing account by
+  email (Household settings), and it shows up on the next `/me`.
+- Left out on purpose (not in the API): the design's time zone (always Cairo, backend-wide) and
+  currency fields, and the guest's access window on their card ("09:00–18:00", which would need
+  `GET /households/{id}` per guest household).
+
 ## Known gaps / open decisions
 
 - **Command history is in memory (backend):** `CommandInvoker` keeps each home's stack in a
@@ -560,9 +594,11 @@ backend has no password reset (see Known gaps).
   only reach back to the last restart. A persisted command log would fix both.
 
 
-- **Rooms & groups contract:** `../nexa-home-backend/docs/api.md` still marks the M3 rooms/groups
-  section _TODO_. The page is built against `TopologyApiController` / `TopologyDtos` as they are.
-  Removing a device from a group can't be undone in the UI (no add-to-group endpoint).
+- **M3 contract change (backend `2a94f95`, 2026-12-15):** `/floors` lost its devices and watts,
+  groups lost nesting and the remove-device endpoint, scenes lost `PUT` and `stepList`, and
+  `/commands` became `/history` without device ids. The frontend was adapted (see the sections
+  above) and `../nexa-home-backend/docs/api.md` updated to the new endpoints. Removing a device
+  from a group can't be undone in the UI yet (re-adding needs the group edit form).
 
 - **WebSocket auth (backend):** `/ws/**` is `permitAll` and nothing checks subscriptions, so anyone
   who can reach the server can read any home's live topics. The backend needs a `ChannelInterceptor`

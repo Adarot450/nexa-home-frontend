@@ -47,7 +47,7 @@ export default function DashboardHeader({
               title={`Last command at ${formatShortTime(lastCommand.at)}`}
             >
               <Icon name="undo" size={16} />
-              Undo “{sentenceCase(lastCommand.description)}”
+              Undo “{sentenceCase(lastCommand.command)}”
             </button>
           )}
           <button

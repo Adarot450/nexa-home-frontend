@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { householdIdSchema } from './auth.js'
 
-// Responses the dashboard reads: floors/rooms/devices, alerts, scenes, commands,
+// Responses the pages read: floors/rooms/devices, alerts, scenes, command history,
 // energy and the household's members (for a guest's own permissions).
 // Shapes follow ../nexa-home-backend/docs/api.md and the backend DTOs.
 
@@ -24,32 +24,30 @@ export const deviceSchema = z.object({
   readings: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).default({}),
 })
 
-// A device group in a room. `parentId` is another group in the same room (groups nest);
-// a device is in at most one group of its room.
+export const devicesSchema = z.array(deviceSchema)
+
+// A device group in a room (groups don't nest); a device is in at most one group of its room.
 export const groupSchema = z.object({
   id: z.string(),
   name: z.string(),
-  parentId: z.string().nullable(),
   deviceIds: z.array(z.string()),
 })
 
-export const roomSchema = z.object({
+// GET /homes/{homeId}/floors → the topology only: floors → rooms → groups, no devices or watts.
+// lib/floors.js joins it with GET /homes/{homeId}/devices into the tree the pages use.
+export const topologyRoomSchema = z.object({
   id: z.string(),
   name: z.string(),
-  totalWatts: z.number(),
-  devices: z.array(deviceSchema),
   groups: z.array(groupSchema).default([]),
 })
 
-export const floorSchema = z.object({
+export const topologyFloorSchema = z.object({
   id: z.string(),
   name: z.string(),
-  totalWatts: z.number(),
-  rooms: z.array(roomSchema),
+  rooms: z.array(topologyRoomSchema),
 })
 
-// GET /homes/{homeId}/floors → the house tree with live watts at every level.
-export const floorsSchema = z.array(floorSchema)
+export const topologySchema = z.array(topologyFloorSchema)
 
 export const alertSchema = z.object({
   id: z.string(),
@@ -89,26 +87,33 @@ export const sceneStepSchema = z.object({
   settingValue: z.string().nullable(),
 })
 
-// GET /homes/{homeId}/scenes, and the body of POST/PUT. `steps` is the count, `stepList` the steps.
+// GET /homes/{homeId}/scenes, and the response of POST. `steps` is the count only.
 export const sceneSchema = z.object({
   id: z.string(),
   name: z.string(),
   steps: z.number(),
-  stepList: z.array(sceneStepSchema).default([]),
 })
 export const scenesSchema = z.array(sceneSchema)
 
-// GET /homes/{homeId}/commands → the undo stack, newest first.
+// GET /homes/{homeId}/scenes/{sceneId}: here `steps` is the steps themselves, in run order.
+export const sceneDetailSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  steps: z.array(sceneStepSchema),
+})
+
+// GET /homes/{homeId}/history → the undo stack, newest first (at most 50). `command` is the
+// backend's description of it (see describeCommand in lib/history.js).
 export const commandsSchema = z.array(
   z.object({
-    description: z.string(),
+    command: z.string(),
     userId: z.string(),
     at: z.string(),
-    deviceIds: z.array(z.string()).default([]),
   }),
 )
 
-export const undoResponseSchema = z.object({ undone: z.boolean() })
+// POST /homes/{homeId}/undo → `undone` false when there was nothing to undo; `command` says what was.
+export const undoResponseSchema = z.object({ undone: z.boolean(), command: z.string().nullable() })
 
 export const energyPolicySchema = z.object({ active: z.string(), available: z.array(z.string()) })
 
