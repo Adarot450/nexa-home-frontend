@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 import AuthLayout from './layouts/AuthLayout.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import DeviceDetailPage from './pages/DeviceDetailPage.jsx'
 import DevicesPage from './pages/DevicesPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'devices', element: <DevicesPage /> },
+      { path: 'devices/:deviceId', element: <DeviceDetailPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

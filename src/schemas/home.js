@@ -108,3 +108,17 @@ export const vendorCatalogSchema = z.array(
     kinds: z.array(z.object({ kind: deviceKindSchema, offered: z.boolean() })),
   }),
 )
+
+// GET /devices/{id}/history → status changes, newest first (setting changes aren't included).
+export const deviceHistorySchema = z.array(
+  z.object({ status: deviceStatusSchema, message: z.string().nullable(), changedAt: z.string() }),
+)
+
+// GET /subscriptions → the caller's own followed devices. `metric` null = every metric.
+export const subscriptionSchema = z.object({
+  id: z.string(),
+  homeId: z.string(),
+  deviceId: z.string(),
+  metric: z.string().nullable(),
+})
+export const subscriptionsSchema = z.array(subscriptionSchema)
