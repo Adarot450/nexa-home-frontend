@@ -7,21 +7,22 @@ import RoleBadge from '../ui/RoleBadge.jsx'
 // Left navigation of the app shell (design: Sidebar component).
 // ≥1100px: full 248px sidebar with labels. 640–1100px: 76px icon rail.
 // <640px: a horizontal, scrollable strip above the content.
-// Guests don't see Energy / Household, and Scenes / Automations show as locked.
+// Guests don't see the pages they can't use: Scenes, Automations, Energy, Household and
+// Command history (the backend refuses guests on all of them).
 
 const MAIN_ITEMS = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/devices', label: 'Devices', icon: 'devices' },
   { to: '/rooms', label: 'Rooms', icon: 'rooms' },
-  { to: '/scenes', label: 'Scenes', icon: 'scenes', guest: 'locked' },
-  { to: '/automations', label: 'Automations', icon: 'automations', guest: 'locked' },
+  { to: '/scenes', label: 'Scenes', icon: 'scenes', guestHidden: true },
+  { to: '/automations', label: 'Automations', icon: 'automations', guestHidden: true },
   { to: '/alerts', label: 'Alerts', icon: 'alert' },
-  { to: '/energy', label: 'Energy', icon: 'zap', guest: 'hidden' },
-  { to: '/household', label: 'Household', icon: 'users', guest: 'hidden' },
+  { to: '/energy', label: 'Energy', icon: 'zap', guestHidden: true },
+  { to: '/household', label: 'Household', icon: 'users', guestHidden: true },
 ]
 
 const PERSONAL_ITEMS = [
-  { to: '/history', label: 'Command history', icon: 'history' },
+  { to: '/history', label: 'Command history', icon: 'history', guestHidden: true },
   { to: '/subscriptions', label: 'My subscriptions', icon: 'eye' },
 ]
 
@@ -45,26 +46,10 @@ function SidebarLink({ item }) {
   )
 }
 
-function LockedItem({ item }) {
-  const reason = `Guests can’t use ${item.label.toLowerCase()}`
-  return (
-    <span
-      className={`${ITEM_BASE} cursor-not-allowed font-medium text-faint`}
-      aria-disabled="true"
-      title={reason}
-    >
-      <Icon name={item.icon} />
-      <span className="hidden wide:inline">{item.label}</span>
-      <span className="sr-only">({reason})</span>
-      <Icon name="lock" size={14} className="ml-auto hidden wide:block" />
-    </span>
-  )
-}
-
 export default function Sidebar({ user, role }) {
-  // `role` is undefined when the user has no household yet: then nothing is hidden or locked.
+  // `role` is undefined when the user has no household yet: then nothing is hidden.
   const isGuest = role === 'GUEST'
-  const mainItems = MAIN_ITEMS.filter((item) => !(isGuest && item.guest === 'hidden'))
+  const visible = (item) => !(isGuest && item.guestHidden)
 
   return (
     <nav
@@ -76,18 +61,14 @@ export default function Sidebar({ user, role }) {
         <span className="hidden wide:inline">Nexa Home</span>
       </div>
 
-      {mainItems.map((item) =>
-        isGuest && item.guest === 'locked' ? (
-          <LockedItem key={item.to} item={item} />
-        ) : (
-          <SidebarLink key={item.to} item={item} />
-        ),
-      )}
+      {MAIN_ITEMS.filter(visible).map((item) => (
+        <SidebarLink key={item.to} item={item} />
+      ))}
 
       <div className="hidden px-2.5 pt-3.5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase wide:block">
         You
       </div>
-      {PERSONAL_ITEMS.map((item) => (
+      {PERSONAL_ITEMS.filter(visible).map((item) => (
         <SidebarLink key={item.to} item={item} />
       ))}
 

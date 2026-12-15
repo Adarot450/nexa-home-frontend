@@ -4,6 +4,7 @@ import RootLayout from './layouts/RootLayout.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeviceDetailPage from './pages/DeviceDetailPage.jsx'
 import DevicesPage from './pages/DevicesPage.jsx'
+import HistoryPage from './pages/HistoryPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
       { path: 'devices/:deviceId', element: <DeviceDetailPage /> },
       { path: 'rooms', element: <RoomsPage /> },
       { path: 'scenes', element: <ScenesPage /> },
+      { path: 'history', element: <HistoryPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
