@@ -24,6 +24,18 @@
   --online-soft: #dbf1e2;
   --fault: #c11d1d;
   --fault-soft: #fde6e4;
+  --off: #5f6873;
+  --off-soft: #eceef0;
+  --offline: #7a8491;
+  --info: #1d5bc9;
+  --info-soft: #e2ebfc;
+  --warning: #975300;
+  --warning-soft: #fff0d4;
+  --critical: #c11d1d;
+  --critical-soft: #fde6e4;
+  --on-critical: #ffffff;
+  --light-on: #8a5a00;
+  --light-on-soft: #fff3c9;
   --owner: #6a2bd4;
   --owner-soft: #eee6fd;
   --member: #1d5bc9;
@@ -56,6 +68,18 @@
   --online-soft: #122f1d;
   --fault: #ff7b72;
   --fault-soft: #3b1716;
+  --off: #a1a9b3;
+  --off-soft: #222932;
+  --offline: #6e7885;
+  --info: #73a9ff;
+  --info-soft: #14264a;
+  --warning: #f6b94b;
+  --warning-soft: #392a0d;
+  --critical: #ff7b72;
+  --critical-soft: #3b1716;
+  --on-critical: #2a0505;
+  --light-on: #ffd466;
+  --light-on-soft: #3a2f0b;
   --owner: #bb98fa;
   --owner-soft: #2a1f46;
   --member: #73a9ff;
@@ -88,6 +112,18 @@
   --color-online-soft: var(--online-soft);
   --color-fault: var(--fault);
   --color-fault-soft: var(--fault-soft);
+  --color-off: var(--off);
+  --color-off-soft: var(--off-soft);
+  --color-offline: var(--offline);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-on-critical: var(--on-critical);
+  --color-light-on: var(--light-on);
+  --color-light-on-soft: var(--light-on-soft);
   --color-owner: var(--owner);
   --color-owner-soft: var(--owner-soft);
   --color-member: var(--member);
@@ -110,6 +146,7 @@
   --text-control: 13.5px;
 
   --radius-input: 10px;
+  --radius-card: 16px;
 
   /* App shell: below this the sidebar collapses to an icon rail (design: 1100px = 68.75rem; rem so it sorts after sm/md) */
   --breakpoint-wide: 68.75rem;

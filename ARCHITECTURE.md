@@ -12,7 +12,8 @@ decision changes or a new one is made.
 | UI | React 19, function components + hooks, **JavaScript (`.jsx`/`.js`), no TypeScript** |
 | Routing | React Router 8, data router (`createBrowserRouter`) with loaders |
 | Styling | Tailwind CSS 4 (`@tailwindcss/vite`), design tokens in `src/index.css` |
-| Validation | Zod 4, for **all** validation (forms, API responses, URL params) |
+| Validation | Zod 4, for **all** validation (forms, API responses, URL params, live pushes) |
+| Real-time | `@stomp/stompjs` 7 (STOMP over plain WebSocket), see *Live updates* |
 | Lint | oxlint (`npm run lint`), React plugin, `rules-of-hooks` as error |
 | Tests | None yet |
 
@@ -24,18 +25,24 @@ src/
   router.jsx            Route table (the only place routes are declared)
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
-  pages/                One component per route (LoginPage, RegisterPage, HomePage, NotFoundPage)
+  pages/                One component per route (LoginPage, RegisterPage, DashboardPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
-                        Icon, Avatar, RoleBadge)
+                        Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
+                        buttonClass() class strings, so a <Link> and a <button> can look the same)
   components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
                         (used by RootLayout)
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
-  components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength)
+  components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength;
+                        components/dashboard: the dashboard's sections)
   routes/               Route loaders and guards (authLoaders.js)
-  hooks/                Shared React hooks (useDismiss.js)
-  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), theme.js, household.js,
-                        roles.js, initials.js, passwordStrength.js
-  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js)
+  hooks/                Shared React hooks (useDismiss.js, useDashboardData.js, useHomeAction.js,
+                        useHomeFeed.js)
+  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
+                        floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
+                        that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
+                        liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
+                        initials.js, passwordStrength.js
+  schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js)
 ```
 
 Rules:
@@ -74,10 +81,12 @@ Rules:
   - With no households the chip is a "Create or join a household" link instead.
 - Popovers (household switcher, account menu) close on an outside click or Escape via
   `hooks/useDismiss.js`.
-- Top bar: household switcher, local date/time (≥1100px), theme toggle, notifications link (`/alerts`)
-  and the account menu (name, email, Sign out → `clearSession()` + redirect to `/login`).
-  Left out on purpose until the data exists (no invented numbers): the "Live · synced" connection
-  pill (needs the WebSocket client), the bell's unread count and the sidebar's open-alerts count.
+- Top bar: household switcher, live connection pill (≥640px), local date/time (≥1100px), theme
+  toggle, notifications link (`/alerts`) and the account menu (name, email, Sign out →
+  `clearSession()` + redirect to `/login`). The pill shows "Live · synced" while connected,
+  "Reconnecting…" after a drop, and nothing while first connecting (see *Live updates*).
+  Left out until the data exists (no invented numbers): the bell's unread count and the
+  sidebar's open-alerts count.
 - Icons: `components/ui/Icon.jsx` holds the design's stroke icons as inline SVG
   (`<Icon name="bell" />`). Add icons there as screens need them.
 - Dark mode: `lib/theme.js`. The choice is saved in `localStorage` (`nexa.theme`, checked with
@@ -163,8 +172,9 @@ Rules:
 - Fonts are loaded from Google Fonts in `index.html`.
 - Role colours `owner`, `member`, `guest` (+ `-soft`) are tokens; `ROLE_TINT` in `lib/roles.js` maps a
   role to its classes. Breakpoint `wide:` = 1100px (in rem so it sorts after `sm`/`md`).
-- Not yet ported from the design: the rest of the tokens (status, severity, info, warning).
-  Add them as screens need them.
+- Status and severity tokens are ported too: `off`, `offline`, `info`, `warning`, `critical` (+ `-soft`),
+  `on-critical` (text on a critical fill), `light-on` (+ `-soft`, a lit bulb's icon tile), and radius
+  `rounded-card` (16px).
 
 ## Routes
 
@@ -172,18 +182,67 @@ Rules:
 |---|---|---|
 | `/login` | public (signed-in users are redirected) | `AuthLayout` → `LoginPage` |
 | `/register` | public (signed-in users are redirected) | `AuthLayout` → `RegisterPage` |
-| `/` | private | `RootLayout` → `HomePage` |
+| `/` | private | `RootLayout` → `DashboardPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Dashboard, Devices, Device detail, Rooms,
+The design also has Households, Devices, Device detail, Rooms,
 Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
 backend has no password reset (see Known gaps).
 
+## Live updates
+
+- `VITE_WS_URL` (default `ws://localhost:8080/ws`, see `.env.example`). The backend pushes on
+  `/topic/homes/{homeId}/devices` (DeviceDto), `/readings` (SensorReading, ~every 5 s per device)
+  and `/alerts` (AlertDto). Every payload is checked with Zod; one that doesn't match is dropped.
+- `RootLayout` owns **one connection for the current household** (`useHomeFeed`), so it survives
+  page changes and is replaced when the household changes. It reconnects every 3 s after a drop.
+  Pages get a stable event bus as `useOutletContext().feed` and listen with
+  `useLiveEvents(feed, handler)`; `useOutletContext().liveStatus` is `connecting | live | reconnecting`.
+- Events: `device`, `reading`, `alert`, and `reconnected` (pushes may have been missed during the
+  drop, so pages refetch).
+- Merging is done by pure functions in `lib/liveUpdates.js`. Room and floor watts are recomputed
+  as the sum of their devices, as the backend does. A device the page hasn't loaded in that room
+  (new, or moved) triggers a refetch instead.
+- The CONNECT frame sends `Authorization: Bearer <token>`, but **the backend doesn't check it yet**
+  (see Known gaps).
+
+## Dashboard (`/`)
+
+- Built from the design's *Dashboard — Owner* and *Dashboard — Guest* artboards, for the current
+  household (`useOutletContext().household`).
+- Data: `useDashboardData(householdId, role)` loads everything in parallel with `apiRequest`
+  (a page-level hook, not a route loader, because the current household is picked in `RootLayout`
+  state). Owners/members: floors, alerts, scenes, commands (undo stack), energy policy and the last
+  8 days of energy. Guests: floors, alerts and `GET /households/{id}` for their own permissions
+  (the other endpoints return 403 to guests).
+- Actions go through `useHomeAction`: one at a time (buttons disable while it runs), a failure
+  shows a `Toast` with the backend's message and code, and the data is refetched afterwards.
+- Owners/members: critical-alert banner with Acknowledge, Undo (top of `/commands`), Good Night,
+  four stat tiles, the house → floors → rooms overview, quick scenes (first 3) and open alerts.
+  Each floor and room has one power button (`AreaPowerButton`): "Turn off" while any light or AC
+  in it is on, "Turn on" when they're all off, disabled when none can be switched (only faulty or
+  offline ones). It calls `POST /homes/{id}/areas/{areaId}/off` or `/on`; either is one undoable
+  command. Plugs and sensors are never switched by it. Guests: an access banner, device cards for their rooms (power switch and
+  brightness only on the devices their permissions allow, the rest read-only), other rooms as
+  locked tiles, and alerts read-only.
+- Live: device, reading and alert pushes update the page in place (see *Live updates*); the
+  "Live power" tile shows a pulse while connected. Undo, scenes and energy figures still refresh
+  only after the user's own actions or a reconnect.
+- Left out on purpose (no invented numbers): the live-power sparkline (no power-history endpoint),
+  the "Mona turned off…" toast (no push says who ran a command), the escalation countdown (the
+  30 s window is backend config), and "acknowledged at" times (not in `AlertDto`).
+
 ## Known gaps / open decisions
 
+- **WebSocket auth (backend):** `/ws/**` is `permitAll` and nothing checks subscriptions, so anyone
+  who can reach the server can read any home's live topics. The backend needs a `ChannelInterceptor`
+  that validates the JWT on CONNECT and household membership on SUBSCRIBE. The client already
+  sends the token.
+- **Acknowledge isn't pushed:** the backend publishes alerts when raised, escalated or resolved,
+  not when acknowledged, so another member's acknowledgement shows only after a refetch.
 - **Password reset:** the backend has no forgot/reset/change-password endpoints and no
   email sending, so the login page has no "Forgot?" link. Adding it needs backend work:
   a request-reset endpoint issuing a short-lived single-use token, a confirm endpoint, an
@@ -200,7 +259,5 @@ backend has no password reset (see Known gaps).
   yet. Plan: `apiRequest` clears the session and redirects to `/login` on 401.
 - **Route error UI:** if the backend is down during the auth check, React Router's
   default error screen shows. Needs an `errorElement`.
-- **Real-time:** the backend exposes STOMP over `ws://localhost:8080/ws` for live device
-  state. No client or approach has been chosen yet.
 - **Tests:** none. The standard expects Testing Library tests for critical flows (login,
   route guard) and unit tests for `lib/` and `schemas/`.
