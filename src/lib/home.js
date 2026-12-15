@@ -14,6 +14,7 @@ import {
   subscriptionSchema,
   subscriptionsSchema,
   roomSchema,
+  sceneSchema,
   undoResponseSchema,
   vendorCatalogSchema,
 } from '../schemas/home.js'
@@ -82,6 +83,25 @@ export function runScene(token, homeId, sceneId) {
     method: 'POST',
     token,
   })
+}
+
+// Scenes, OWNER or MEMBER. body: { name, steps: [{ deviceId, action, settingKey?, settingValue? }] }.
+// PUT replaces every step.
+export function createScene(token, homeId, body) {
+  return apiRequest(`${home(homeId)}/scenes`, { method: 'POST', body, token, schema: sceneSchema })
+}
+
+export function updateScene(token, homeId, sceneId, body) {
+  return apiRequest(`${home(homeId)}/scenes/${encodeURIComponent(sceneId)}`, {
+    method: 'PUT',
+    body,
+    token,
+    schema: sceneSchema,
+  })
+}
+
+export function deleteScene(token, homeId, sceneId) {
+  return apiRequest(`${home(homeId)}/scenes/${encodeURIComponent(sceneId)}`, { method: 'DELETE', token })
 }
 
 export function runGoodNight(token, homeId) {

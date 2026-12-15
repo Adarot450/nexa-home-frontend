@@ -93,6 +93,7 @@ const PATHS = {
     </>
   ),
   'chev-down': <path d="M6 9l6 6 6-6" />,
+  'chev-up': <path d="M18 15l-6-6-6 6" />,
   'chev-right': <path d="M9 6l6 6-6 6" />,
   trash: <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />,
   flask: <path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10" />,
