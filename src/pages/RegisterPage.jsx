@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import AuthLayout from '../components/auth/AuthLayout.jsx'
+import AuthCard from '../components/auth/AuthCard.jsx'
 import AuthSwitchLink from '../components/auth/AuthSwitchLink.jsx'
 import PasswordStrength from '../components/auth/PasswordStrength.jsx'
 import FormAlert from '../components/ui/FormAlert.jsx'
+import PasswordField from '../components/ui/PasswordField.jsx'
 import SubmitButton from '../components/ui/SubmitButton.jsx'
 import TextField from '../components/ui/TextField.jsx'
 import { getPostLoginPath, register, saveSession } from '../lib/auth.js'
@@ -17,6 +18,7 @@ export default function RegisterPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -27,7 +29,7 @@ export default function RegisterPage() {
     event.preventDefault()
     setFormError(null)
 
-    const result = registerFormSchema.safeParse({ name, email, password })
+    const result = registerFormSchema.safeParse({ name, email, password, confirmPassword })
     if (!result.success) {
       setFieldErrors(toFieldErrors(result.error))
       return
@@ -57,7 +59,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout
+    <AuthCard
       title="Create account"
       subtitle="You can create a household or join one by invite."
       footer={
@@ -105,10 +107,9 @@ export default function RegisterPage() {
           error={fieldErrors.email}
         />
 
-        <TextField
+        <PasswordField
           id="register-password"
           label="Password"
-          type="password"
           autoComplete="new-password"
           required
           value={password}
@@ -118,12 +119,23 @@ export default function RegisterPage() {
           describedBy="register-password-hint"
         >
           <PasswordStrength id="register-password-hint" strength={strength} />
-        </TextField>
+        </PasswordField>
+
+        <PasswordField
+          id="register-confirm-password"
+          label="Confirm password"
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          disabled={submitting}
+          error={fieldErrors.confirmPassword}
+        />
 
         <SubmitButton disabled={submitting}>
           {submitting ? 'Creating account…' : 'Create account'}
         </SubmitButton>
       </form>
-    </AuthLayout>
+    </AuthCard>
   )
 }

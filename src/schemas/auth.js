@@ -12,22 +12,34 @@ export const loginFormSchema = z.object({
 
 // Register form. Mirrors the backend's RegisterRequest
 // (@NotBlank @Size(max=60) name, @NotBlank @Email email, @NotBlank @Size(min=6, max=100) password).
-export const registerFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: 'Enter your name.' })
-    .max(60, { error: 'Use 60 characters or fewer.' }),
-  email: z
-    .string()
-    .trim()
-    .min(1, { error: 'Enter your email.' })
-    .pipe(z.email({ error: 'Enter a valid email address.' })),
-  password: z
-    .string()
-    .min(6, { error: 'Use at least 6 characters.' })
-    .max(100, { error: 'Use 100 characters or fewer.' }),
-})
+// confirmPassword is client-only: it must match password and is never sent.
+export const registerFormSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, { error: 'Enter your name.' })
+      .max(60, { error: 'Use 60 characters or fewer.' }),
+    email: z
+      .string()
+      .trim()
+      .min(1, { error: 'Enter your email.' })
+      .pipe(z.email({ error: 'Enter a valid email address.' })),
+    password: z
+      .string()
+      .min(6, { error: 'Use at least 6 characters.' })
+      .max(100, { error: 'Use 100 characters or fewer.' }),
+    confirmPassword: z.string().min(1, { error: 'Confirm your password.' }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    error: "Passwords don't match.",
+    path: ['confirmPassword'],
+    // Still compare when another field (e.g. email) fails, so all errors show at once.
+    when: (payload) =>
+      typeof payload.value?.password === 'string' &&
+      typeof payload.value?.confirmPassword === 'string' &&
+      payload.value.confirmPassword.length > 0,
+  })
 
 export const userSchema = z.object({
   id: z.string(),

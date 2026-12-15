@@ -23,14 +23,14 @@ src/
   main.jsx              App entry: mounts <RouterProvider>
   router.jsx            Route table (the only place routes are declared)
   index.css             Tailwind import + design tokens (light/dark)
-  layouts/              Route layout shells (RootLayout = signed-in app shell)
+  layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, HomePage, NotFoundPage)
-  components/ui/        Generic controls from the design's Core components (TextField, SubmitButton, FormAlert,
+  components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge)
   components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
                         (used by RootLayout)
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
-  components/<area>/    UI for one feature area (components/auth: AuthLayout, AuthHero, AuthSwitchLink, PasswordStrength)
+  components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), theme.js, household.js,
@@ -43,8 +43,9 @@ Rules:
   Components under `components/` do not call the API.
 - Every API request goes through `apiRequest` in `src/lib/api.js`. No raw `fetch` in components.
 - Domain API calls are thin functions in `src/lib/` (e.g. `login`, `register`, `fetchMe` in `lib/auth.js`).
-- Auth pages render inside `AuthLayout` (hero + card with title, subtitle, footer) and link to each
-  other with `AuthSwitchLink`, which keeps the query string so `?redirectTo=` survives the switch.
+- Auth pages are children of the `AuthLayout` route layout (`layouts/AuthLayout.jsx`: hero + centred
+  `<Outlet />`), so the hero stays mounted when switching between them. Each page renders its own
+  `AuthCard` (title, subtitle, form, footer) and links to the other with `AuthSwitchLink`, which keeps the query string so `?redirectTo=` survives the switch.
 - Generic controls go in `components/ui/` so any form can use them; don't put them in a feature folder.
 
 ## App shell (RootLayout)
@@ -120,8 +121,9 @@ Rules:
     expired token is caught on the next navigation.
   - The `/me` result `{ user, households }` is the root loader's data. Read it with
     `useRouteLoaderData('root')`; don't copy it into global state.
-  - Public routes (`/login`, `/register`) sit **outside** the `root` route.
-    `redirectIfAuthenticatedLoader` sends a signed-in user onward.
+  - Public routes (`/login`, `/register`) sit **outside** the `root` route, under the pathless
+    `AuthLayout` route. Its `redirectIfAuthenticatedLoader` sends a signed-in user onward.
+    It also uses `revalidateOnPageChange`, so the check re-runs on /login ↔ /register.
   - `redirectTo` is accepted only if it passes `redirectPathSchema` (a same-origin path
     starting with a single `/`) to prevent open redirects.
 - Household roles (OWNER / MEMBER / GUEST) are per household, from `/me`, not in the token.
@@ -131,7 +133,9 @@ Rules:
 - Zod is the only validation library. Use no hand-written checks and no browser-native
   form validation: forms set `noValidate` and validate with a schema on submit.
 - Form schemas mirror the backend's Bean Validation rules (e.g. `loginFormSchema`, `registerFormSchema`)
-  so most errors are caught before a request.
+  so most errors are caught before a request. Client-only fields (Register's `confirmPassword`,
+  which must match `password`) live in the form schema but are never sent: the `lib/` API
+  functions pick the fields the endpoint takes.
 - Form errors: `toFieldErrors(zodError)` (`src/schemas/api.js`) gives `{ field: message }`.
   A backend `VALIDATION_FAILED` `details` map is shown the same way, under the field
   (`detailsToFieldErrors`, same file).
@@ -166,8 +170,8 @@ Rules:
 
 | Path | Access | Component |
 |---|---|---|
-| `/login` | public (signed-in users are redirected) | `LoginPage` |
-| `/register` | public (signed-in users are redirected) | `RegisterPage` |
+| `/login` | public (signed-in users are redirected) | `AuthLayout` → `LoginPage` |
+| `/register` | public (signed-in users are redirected) | `AuthLayout` → `RegisterPage` |
 | `/` | private | `RootLayout` → `HomePage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 

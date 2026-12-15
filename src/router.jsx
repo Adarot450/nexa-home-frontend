@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router'
+import AuthLayout from './layouts/AuthLayout.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -11,9 +12,17 @@ import {
 } from './routes/authLoaders.js'
 
 export const router = createBrowserRouter([
-  // Auth screens are full-bleed, outside the app shell, and public.
-  { path: '/login', element: <LoginPage />, loader: redirectIfAuthenticatedLoader },
-  { path: '/register', element: <RegisterPage />, loader: redirectIfAuthenticatedLoader },
+  {
+    // Auth screens share the hero layout, sit outside the app shell, and are public.
+    element: <AuthLayout />,
+    loader: redirectIfAuthenticatedLoader,
+    // Re-run the check on /login ↔ /register too, as when each route had its own loader.
+    shouldRevalidate: revalidateOnPageChange,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+    ],
+  },
   {
     // Everything under here requires a signed-in user. Pages can read
     // { user, households } with useRouteLoaderData('root').

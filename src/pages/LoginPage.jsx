@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import AuthLayout from '../components/auth/AuthLayout.jsx'
+import AuthCard from '../components/auth/AuthCard.jsx'
 import AuthSwitchLink from '../components/auth/AuthSwitchLink.jsx'
 import FormAlert from '../components/ui/FormAlert.jsx'
+import PasswordField from '../components/ui/PasswordField.jsx'
 import SubmitButton from '../components/ui/SubmitButton.jsx'
 import TextField from '../components/ui/TextField.jsx'
 import { getPostLoginPath, login, saveSession } from '../lib/auth.js'
@@ -46,7 +47,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout
+    <AuthCard
       title="Sign in"
       subtitle="Welcome back."
       footer={
@@ -71,10 +72,9 @@ export default function LoginPage() {
           error={fieldErrors.email}
         />
 
-        <TextField
+        <PasswordField
           id="login-password"
           label="Password"
-          type="password"
           autoComplete="current-password"
           required
           value={password}
@@ -87,6 +87,6 @@ export default function LoginPage() {
           {submitting ? 'Signing in…' : 'Sign in'}
         </SubmitButton>
       </form>
-    </AuthLayout>
+    </AuthCard>
   )
 }

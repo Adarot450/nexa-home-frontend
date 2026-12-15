@@ -7,7 +7,16 @@ const inputErr = 'border-fault ring-3 ring-fault-soft focus:border-fault focus:r
 
 // Labelled input with an error under it. `children` renders between the input and
 // the error (e.g. a password strength meter); `describedBy` links extra help text.
-export default function TextField({ id, label, error, describedBy, children, ...inputProps }) {
+// `trailing` sits inside the input's right edge (e.g. PasswordField's show/hide button).
+export default function TextField({
+  id,
+  label,
+  error,
+  describedBy,
+  trailing,
+  children,
+  ...inputProps
+}) {
   const errorId = `${id}-error`
   const ariaDescribedBy = [error ? errorId : null, describedBy].filter(Boolean).join(' ')
 
@@ -16,13 +25,18 @@ export default function TextField({ id, label, error, describedBy, children, ...
       <label htmlFor={id} className="text-small font-semibold text-ink-2">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={Boolean(error)}
-        aria-describedby={ariaDescribedBy || undefined}
-        className={`${inputBase} ${error ? inputErr : inputOk}`}
-        {...inputProps}
-      />
+      <div className="relative">
+        <input
+          id={id}
+          aria-invalid={Boolean(error)}
+          aria-describedby={ariaDescribedBy || undefined}
+          className={`${inputBase} ${error ? inputErr : inputOk} ${trailing ? 'pr-11' : ''}`}
+          {...inputProps}
+        />
+        {trailing && (
+          <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
+        )}
+      </div>
       {children}
       {error && (
         <p id={errorId} className="text-xs font-medium text-fault">
