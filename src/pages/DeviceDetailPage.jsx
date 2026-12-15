@@ -17,6 +17,7 @@ import { getToken } from '../lib/auth.js'
 import { guestCanControl } from '../lib/dashboard.js'
 import { deviceStats, findDevice } from '../lib/devices.js'
 import * as homeApi from '../lib/home.js'
+import { followableMetrics, followChanges } from '../lib/subscriptions.js'
 import { deviceIdParamSchema } from '../schemas/devices.js'
 
 // Device detail (`/devices/:deviceId`, design: Device detail) for a device of the current
@@ -89,12 +90,14 @@ export default function DeviceDetailPage() {
     setBrightness: (d, brightness) => run(() => homeApi.updateDeviceSettings(token, d.id, { brightness })),
     setSetpoint: (d, setpoint) => run(() => homeApi.updateDeviceSettings(token, d.id, { setpoint })),
   }
-  const follow = (on) =>
-    run(() =>
-      on
-        ? homeApi.followDevice(token, device.id)
-        : Promise.all(subscriptions.map((s) => homeApi.unfollow(token, s.id))),
-    )
+  const followMetrics = followableMetrics(device)
+  // Creates first, then deletes, so a failure never leaves the device unfollowed.
+  const follow = (metric, on) =>
+    run(async () => {
+      const { create, remove } = followChanges(subscriptions, followMetrics, metric, on)
+      for (const m of create) await homeApi.followDevice(token, device.id, m)
+      await Promise.all(remove.map((id) => homeApi.unfollow(token, id)))
+    })
   const remove = () =>
     run(async () => {
       await homeApi.deleteDevice(token, device.id)
@@ -109,7 +112,8 @@ export default function DeviceDetailPage() {
         device={device}
         room={room}
         floor={floor}
-        following={subscriptions.length > 0}
+        subscriptions={subscriptions}
+        followMetrics={followMetrics}
         canDelete={role === 'OWNER'}
         busy={busy}
         onFollow={follow}

@@ -82,6 +82,45 @@ function metricValue(device, metric) {
 
 const ALL_METRICS = ['powerW', 'temperature', 'humidity', 'motion', 'battery']
 
+// The metrics Device detail offers to follow: the ones the device reports now, else (an OFFLINE
+// device reports nothing) the ones its kind reports.
+export function followableMetrics(device) {
+  const reported = ALL_METRICS.filter((metric) => metricValue(device, metric))
+  if (reported.length > 0) return reported
+  return device.kind === 'SENSOR' ? ['temperature', 'humidity', 'motion', 'battery'] : ['powerW']
+}
+
+// What the user follows of one device, from their subscriptions to it:
+// { all: the every-metric subscription or null, metrics: Set of the metrics followed one by one }.
+export function followState(subscriptions) {
+  return {
+    all: subscriptions.find((s) => s.metric === null) ?? null,
+    metrics: new Set(subscriptions.filter((s) => s.metric !== null).map((s) => s.metric)),
+  }
+}
+
+// The requests for one change on Device detail's Follow menu: { create: [metric | null], remove:
+// [subscription id] }. `metric` null is "Every reading". `metrics` are the ones the menu offers.
+// Unticking one metric while following everything follows the others one by one instead.
+// Callers create first, then remove, so a failure never leaves the device unfollowed.
+export function followChanges(subscriptions, metrics, metric, on) {
+  const { all } = followState(subscriptions)
+  const byMetric = new Map(subscriptions.filter((s) => s.metric !== null).map((s) => [s.metric, s]))
+  if (metric === null) {
+    return on
+      ? { create: all ? [] : [null], remove: [...byMetric.values()].map((s) => s.id) }
+      : { create: [], remove: subscriptions.map((s) => s.id) }
+  }
+  if (on) return { create: all || byMetric.has(metric) ? [] : [metric], remove: [] }
+  if (all) {
+    return {
+      create: metrics.filter((m) => m !== metric && !byMetric.has(m)),
+      remove: [all.id, ...(byMetric.has(metric) ? [byMetric.get(metric).id] : [])],
+    }
+  }
+  return { create: [], remove: byMetric.has(metric) ? [byMetric.get(metric).id] : [] }
+}
+
 // The values a row shows: its metric, or every metric the device reports. Empty when OFFLINE
 // (an OFFLINE device reports nothing).
 export function subscriptionValues(subscription, device) {

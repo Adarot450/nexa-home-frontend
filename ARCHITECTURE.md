@@ -39,7 +39,7 @@ src/
                         controls, used by the devices page and the guest dashboard, filters, Add device modal,
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
                         StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
-                        GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
+                        GroupNode, GroupMenu, NewGroupForm, AddDevicesForm, DeviceChecklist, ConfirmBox, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
                         components/history: CommandTable; components/automations: RuleList, RuleSummary,
                         RuleBadges, RuleHistory, RuleEditor and its parts: RuleBlock, TriggerEditor,
                         ConditionRow, AddConditionMenu, RuleAside, fields; components/alerts: AlertList;
@@ -48,7 +48,7 @@ src/
                         components/subscriptions: SubscriptionGroup, SubscriptionRow;
                         components/households: HouseholdCard, CreateHouseholdForm)
   routes/               Route loaders and guards (authLoaders.js)
-  hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
+  hooks/                Shared React hooks (useDismiss.js, useUndoRedo.js, useHouseholdData.js + useDashboardData.js /
                         useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js / useAutomationsData.js / useRuleEditorData.js / useAlertsData.js / useEnergyData.js / useHouseholdSettingsData.js, useSubscriptionsData.js, useHouseholdsOverview.js, useHomeAction.js, useHomeFeed.js,
                         useFollowFeed.js, useLiveFloors.js,
                         useNotifications.js)
@@ -316,8 +316,12 @@ backend has no password reset (see Known gaps).
   in this household; an unknown or foreign id shows "Device not found".
 - `useHouseholdData` takes an optional `resourceId` (here the device id) that is part of its key and
   is passed to `load`.
-- Header: breadcrumb, status, Follow switch (any member: `POST /subscriptions` with no metric, so
-  every metric; off deletes the device's subscriptions) and, for owners, Delete with an inline
+- Header: breadcrumb, status, Follow control (any member, `FollowControl`): the switch follows every
+  reading (`POST /subscriptions` with no metric) or, off, deletes all the device's subscriptions; its
+  chevron opens a menu to follow only some readings (`POST /subscriptions` with `metric`: the ones
+  the device reports, `followableMetrics`). `followChanges` in `lib/subscriptions.js` works out the
+  requests; unticking one reading while following everything follows the others one by one. New
+  subscriptions are created before old ones are deleted, so a failure never unfollows. And, for owners, Delete with an inline
   confirm step, then back to `/devices`.
 - Stat tiles come from what the device reports (`deviceStats`): temperature, humidity, motion,
   battery, brightness, and power draw with its share of the room's load. Controls (not for sensors):
@@ -352,8 +356,19 @@ backend has no password reset (see Known gaps).
   ungrouped devices. Groups don't nest, so the design's subgroups aren't built.
 - Names: the backend only requires non-blank; the forms cap them at 60 characters (our choice, the
   same as device names).
-- Not built yet (the endpoints now exist, see `docs/api.md`): the group options (⋯) menu (rename,
-  delete), adding a device to an existing group, and renaming or deleting floors and rooms.
+- Group options (⋯ on each group, owners and members): **Rename** (below), **Add devices** opens an inline form under the
+  group with the room's ungrouped devices (`groupDevicesFormSchema`, at least one) and sends
+  `PUT /groups/{groupId}` with the group's devices plus the picked ones; **Delete group**
+  (`DELETE /groups/{groupId}`, its devices stay in the room, ungrouped).
+- Delete room (footer of the room card) and delete floor (trash on each floor row), each with an
+  inline confirm (`ConfirmBox`, Keep focused). The backend only deletes a room with no devices
+  (`ROOM_NOT_EMPTY`; its groups go with it) and a floor with no rooms (`FLOOR_NOT_EMPTY`), so the
+  buttons are disabled until then and say why. Deletes go through `useHomeAction` (refusals are a toast).
+- Rename: floors (pencil on the floor row, `PATCH /floors/{floorId}`), rooms (Rename in the room
+  card's header, `PATCH /rooms/{roomId}`) and groups (Group options › Rename, `PUT /groups/{groupId}`
+  with the devices unchanged). Each opens the inline `NameForm` filled with the current name
+  (selected); an unchanged name just closes it, and errors show in the form.
+- Not built yet: moving a device to another room (no endpoint).
 
 ## Scenes (`/scenes`)
 
@@ -391,6 +406,11 @@ backend has no password reset (see Known gaps).
 - **The list is the backend's undo stack** (`CommandInvoker`), newest first, at most 50, each item
   `{ command, userId, at }`. Only the top command has Undo (`POST /homes/{id}/undo`, which returns
   `{ undone, command }`); an undone command is popped, so it leaves the list.
+- Redo (`POST /homes/{id}/redo`), on Command history and the dashboard: the backend keeps a redo
+  stack but doesn't expose it, so `useUndoRedo` remembers what the page undid (per household, for
+  that visit) and shows `Redo “<command>”` while there is one. Any new command clears the backend's
+  stack, so the dashboard forgets the list when it runs one, and a redo that returns
+  `undone: false` (someone else ran a command) clears it with a "Nothing to redo" toast.
 - Range tabs (Today / 7 days / 30 days) filter the loaded list on the client by `at`; they're page
   state, not in the URL. Times are today's `HH:MM:SS`, else "Yesterday 00:58" / "Sun 13 Dec, 11:20".
 - The DTO has no command kind, so `describeCommand` reads it from the description's wording
@@ -402,8 +422,7 @@ backend has no password reset (see Known gaps).
 - `Segmented` (the design's segmented control) moved from the devices filter bar to `components/ui`.
 - Left out on purpose (no data): the design's UNDONE rows ("Undone by Mona at 14:02"), automation
   rows (rules act on devices directly, not through the undo stack), the "Devices affected" column
-  (the history items no longer carry device ids), Redo (`POST /homes/{id}/redo` exists; not built
-  yet), per-row detail lines
+  (the history items no longer carry device ids), per-row detail lines
   (e.g. "AC setpoints to 22 °C", "3 steps") and the "you'll be asked before it's overwritten"
   conflict prompt (the backend doesn't detect conflicts).
 

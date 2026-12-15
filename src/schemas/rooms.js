@@ -14,7 +14,12 @@ export const floorFormSchema = z.object({ name: name('floor') })
 export const roomFormSchema = z.object({ name: name('room') })
 
 // Mirrors GroupRequest(@NotBlank name, @NotEmpty deviceIds).
-export const groupFormSchema = z.object({
-  name: name('group'),
-  deviceIds: z.array(z.string()).min(1, { error: 'Pick at least one device.' }),
-})
+const deviceIds = z.array(z.string()).min(1, { error: 'Pick at least one device.' })
+
+export const groupFormSchema = z.object({ name: name('group'), deviceIds })
+
+// Group options › Rename.
+export const groupNameFormSchema = z.object({ name: name('group') })
+
+// Group options › Add devices: the devices to add to an existing group.
+export const groupDevicesFormSchema = z.object({ deviceIds })

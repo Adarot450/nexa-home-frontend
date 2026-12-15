@@ -16,8 +16,8 @@ import { selectedRoom, topologyCounts } from '../lib/rooms.js'
 
 // Rooms & groups (`/rooms`) for the current household (design: Rooms & groups).
 // Left: floors and their rooms with live watts. Right: the picked room's device groups.
-// Owners and members add floors, rooms and groups and take devices out of groups;
-// guests see the same tree read-only.
+// Owners and members add, rename and delete floors, rooms and groups, and add devices to or take them
+// out of groups; guests see the same tree read-only.
 
 function Summary({ floors }) {
   const counts = topologyCounts(floors)
@@ -103,6 +103,38 @@ export default function RoomsPage() {
     )
   }
 
+  // Adds ungrouped devices of the room to the group (PUT replaces the whole device list).
+  async function addToGroup(group, deviceIds) {
+    await homeApi.updateGroup(token, household.id, group.id, {
+      name: group.name,
+      deviceIds: [...group.deviceIds, ...deviceIds],
+    })
+    reload()
+  }
+
+  // Renames reject on failure, so the inline form shows the error.
+  async function renameFloor(floor, name) {
+    await homeApi.renameFloor(token, household.id, floor.id, name)
+    reload()
+  }
+
+  async function renameRoom(room, name) {
+    await homeApi.renameRoom(token, household.id, room.id, name)
+    reload()
+  }
+
+  // PUT replaces the whole group, so the devices are sent unchanged.
+  async function renameGroup(group, name) {
+    await homeApi.updateGroup(token, household.id, group.id, { name, deviceIds: group.deviceIds })
+    reload()
+  }
+
+  // The backend only deletes an empty floor (FLOOR_NOT_EMPTY) or a room without devices
+  // (ROOM_NOT_EMPTY); the buttons are disabled otherwise, and a refusal shows as a toast.
+  const deleteGroup = (group) => run(() => homeApi.deleteGroup(token, household.id, group.id))
+  const deleteRoom = (room) => run(() => homeApi.deleteRoom(token, household.id, room.id))
+  const deleteFloor = (floor) => run(() => homeApi.deleteFloor(token, household.id, floor.id))
+
   // "Add room" in the header adds to the picked room's floor, else the first floor.
   const addRoomFloorId = current?.floor.id ?? data.floors[0]?.id
 
@@ -140,15 +172,19 @@ export default function RoomsPage() {
           floors={data.floors}
           selectedRoomId={current?.room.id}
           canEdit={canEdit}
+          busy={busy}
           adding={adding}
           onSelect={setRoomId}
           onAdd={setAdding}
           onCancel={() => setAdding(null)}
           onCreateRoom={createRoom}
           onCreateFloor={createFloor}
+          onRenameFloor={renameFloor}
+          onDeleteFloor={deleteFloor}
         />
         {current ? (
           <RoomGroups
+            key={current.room.id}
             room={current.room}
             floor={current.floor}
             canEdit={canEdit}
@@ -158,6 +194,11 @@ export default function RoomsPage() {
             onCancel={() => setGroupFormRoomId(null)}
             onCreateGroup={createGroup}
             onRemove={removeFromGroup}
+            onRenameRoom={renameRoom}
+            onRenameGroup={renameGroup}
+            onAddDevices={addToGroup}
+            onDeleteGroup={deleteGroup}
+            onDeleteRoom={deleteRoom}
           />
         ) : (
           <p className="text-muted">

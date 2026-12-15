@@ -174,6 +174,12 @@ export function undoLastCommand(token, homeId) {
   return apiRequest(`${home(homeId)}/undo`, { method: 'POST', token, schema: undoResponseSchema })
 }
 
+// Runs the last undone command again. `undone` is false when there was nothing to redo (a new
+// command clears the backend's redo stack).
+export function redoLastCommand(token, homeId) {
+  return apiRequest(`${home(homeId)}/redo`, { method: 'POST', token, schema: undoResponseSchema })
+}
+
 // Automation rules, OWNER or MEMBER. body: { name, trigger, conditions, actions, cooldownSeconds,
 // enabled } (see toRuleRequest in lib/automations.js). PUT replaces the whole rule.
 const rule = (ruleId) => `/rules/${encodeURIComponent(ruleId)}`
@@ -211,6 +217,34 @@ export function addRoom(token, homeId, floorId, name) {
     token,
     schema: topologyRoomSchema,
   })
+}
+
+export function renameFloor(token, homeId, floorId, name) {
+  return apiRequest(`${home(homeId)}/floors/${encodeURIComponent(floorId)}`, {
+    method: 'PATCH',
+    body: { name },
+    token,
+    schema: topologyFloorSchema,
+  })
+}
+
+export function renameRoom(token, homeId, roomId, name) {
+  return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}`, {
+    method: 'PATCH',
+    body: { name },
+    token,
+    schema: topologyRoomSchema,
+  })
+}
+
+// Only an empty floor: 409 FLOOR_NOT_EMPTY while it has rooms.
+export function deleteFloor(token, homeId, floorId) {
+  return apiRequest(`${home(homeId)}/floors/${encodeURIComponent(floorId)}`, { method: 'DELETE', token })
+}
+
+// Only a room with no devices (409 ROOM_NOT_EMPTY). Its groups are deleted with it.
+export function deleteRoom(token, homeId, roomId) {
+  return apiRequest(`${home(homeId)}/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE', token })
 }
 
 // body: { name, deviceIds } (at least one device). Devices must be in the room and in no other group.
@@ -264,9 +298,11 @@ export function fetchSubscriptions(token, { signal } = {}) {
   return apiRequest('/subscriptions', { token, signal, schema: subscriptionsSchema })
 }
 
-// No metric: follow every metric of the device.
-export function followDevice(token, deviceId) {
-  return apiRequest('/subscriptions', { method: 'POST', body: { deviceId }, token, schema: subscriptionSchema })
+// One metric (temperature, humidity, motion, battery, powerW), or none (null) for every metric.
+// 409 ALREADY_SUBSCRIBED if the user already follows that.
+export function followDevice(token, deviceId, metric = null) {
+  const body = metric ? { deviceId, metric } : { deviceId }
+  return apiRequest('/subscriptions', { method: 'POST', body, token, schema: subscriptionSchema })
 }
 
 export function unfollow(token, subscriptionId) {

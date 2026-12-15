@@ -3,7 +3,8 @@ import { firstName, formatShortTime, formatToday, greeting, sentenceCase } from 
 import Icon from '../ui/Icon.jsx'
 import { OVERLINE, buttonClass } from '../ui/styles.js'
 
-// Page head: date, greeting, a one-line health summary, and (owners/members) Undo + Good Night.
+// Page head: date, greeting, a one-line health summary, and (owners/members) Undo, Redo (after an
+// undo, see useUndoRedo) and Good Night.
 
 function healthLine({ total, online, faults, offline }) {
   if (total === 0) return 'No devices yet.'
@@ -22,6 +23,8 @@ export default function DashboardHeader({
   subtitle,
   lastCommand,
   onUndo,
+  nextRedo,
+  onRedo,
   onGoodNight,
   busy,
 }) {
@@ -48,6 +51,12 @@ export default function DashboardHeader({
             >
               <Icon name="undo" size={16} />
               Undo “{sentenceCase(lastCommand.command)}”
+            </button>
+          )}
+          {nextRedo && (
+            <button type="button" className={buttonClass()} onClick={onRedo} disabled={busy}>
+              <Icon name="redo" size={16} />
+              Redo “{sentenceCase(nextRedo)}”
             </button>
           )}
           <button

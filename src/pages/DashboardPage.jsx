@@ -9,6 +9,7 @@ import { buttonClass } from '../components/ui/styles.js'
 import { useDashboardData } from '../hooks/useDashboardData.js'
 import { useHomeAction } from '../hooks/useHomeAction.js'
 import { useLiveFloors } from '../hooks/useLiveFloors.js'
+import { useUndoRedo } from '../hooks/useUndoRedo.js'
 import { getToken } from '../lib/auth.js'
 import { allDevices, deviceHealth, openAlerts as pickOpenAlerts } from '../lib/dashboard.js'
 import * as homeApi from '../lib/home.js'
@@ -36,6 +37,7 @@ export default function DashboardPage() {
   const role = household?.myRole
   const { data, error, loading, reload, patch } = useDashboardData(household?.id, role)
   const { run, busy, failure, dismiss } = useHomeAction(reload)
+  const { undo, redo, nextRedo, forget } = useUndoRedo(household?.id, run)
 
   useLiveFloors(feed, data, reload, patch)
 
@@ -70,21 +72,25 @@ export default function DashboardPage() {
     ? data.household.members.find((m) => m.userId === user.id)?.permissions
     : null
 
+  // A new command clears the backend's redo stack, so Redo goes away with it.
+  const command = (action) => {
+    forget()
+    return run(action)
+  }
   const actions = {
     acknowledge: (alertId) =>
       run(async () => {
         await homeApi.acknowledgeAlert(token, homeId, alertId)
         markAlertRead(alertId)
       }),
-    goodNight: () => run(() => homeApi.runGoodNight(token, homeId)),
-    undo: () => run(() => homeApi.undoLastCommand(token, homeId)),
-    turnOffArea: (areaId) => run(() => homeApi.turnOffArea(token, homeId, areaId)),
-    turnOnArea: (areaId) => run(() => homeApi.turnOnArea(token, homeId, areaId)),
-    runScene: (scene) => run(() => homeApi.runScene(token, homeId, scene.id)),
-    toggleDevice: (device, on) => run(() => homeApi.setDevicePower(token, device.id, on)),
+    goodNight: () => command(() => homeApi.runGoodNight(token, homeId)),
+    turnOffArea: (areaId) => command(() => homeApi.turnOffArea(token, homeId, areaId)),
+    turnOnArea: (areaId) => command(() => homeApi.turnOnArea(token, homeId, areaId)),
+    runScene: (scene) => command(() => homeApi.runScene(token, homeId, scene.id)),
+    toggleDevice: (device, on) => command(() => homeApi.setDevicePower(token, device.id, on)),
     setBrightness: (device, brightness) =>
-      run(() => homeApi.updateDeviceSettings(token, device.id, { brightness })),
-    setSetpoint: (device, setpoint) => run(() => homeApi.updateDeviceSettings(token, device.id, { setpoint })),
+      command(() => homeApi.updateDeviceSettings(token, device.id, { brightness })),
+    setSetpoint: (device, setpoint) => command(() => homeApi.updateDeviceSettings(token, device.id, { setpoint })),
   }
 
   return (
@@ -111,7 +117,9 @@ export default function DashboardPage() {
         health={deviceHealth(devices)}
         subtitle={isGuest ? 'Devices outside your access are shown read-only.' : undefined}
         lastCommand={isGuest ? null : data.commands[0]}
-        onUndo={actions.undo}
+        onUndo={undo}
+        nextRedo={isGuest ? null : nextRedo}
+        onRedo={redo}
         onGoodNight={isGuest ? undefined : actions.goodNight}
         busy={busy}
       />

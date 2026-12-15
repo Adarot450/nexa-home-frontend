@@ -9,13 +9,13 @@ import { buttonClass, CARD } from '../components/ui/styles.js'
 import { useHistoryData } from '../hooks/useHistoryData.js'
 import { useHomeAction } from '../hooks/useHomeAction.js'
 import { useLiveEvents } from '../hooks/useHomeFeed.js'
-import { getToken } from '../lib/auth.js'
-import { undoLastCommand } from '../lib/home.js'
+import { useUndoRedo } from '../hooks/useUndoRedo.js'
+import { sentenceCase } from '../lib/dashboard.js'
 import { commandsInRange, RANGES } from '../lib/history.js'
 
 // Command history (`/history`) for the current household (design: Command history).
 // The backend's list is its undo stack, newest first: only the latest command can be undone,
-// and an undone command leaves the list. Owners and members only (the endpoint is 403 for guests).
+// and an undone command leaves the list; Redo runs it again (see useUndoRedo). Owners and members only (the endpoint is 403 for guests).
 
 function Message({ title, children }) {
   return (
@@ -31,6 +31,7 @@ export default function HistoryPage() {
   const role = household?.myRole
   const { data, error, loading, reload } = useHistoryData(household?.id, role)
   const { run, busy, failure, dismiss } = useHomeAction(reload)
+  const { undo, redo, nextRedo } = useUndoRedo(household?.id, run)
   const [range, setRange] = useState('TODAY')
   // "Today" and the times are relative to when the page opened, like Device detail's history.
   const [now] = useState(() => new Date())
@@ -94,7 +95,15 @@ export default function HistoryPage() {
             Everything executed in {household.name}. Only the latest command can be undone.
           </p>
         </div>
-        <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
+        <div className="flex flex-wrap items-center gap-3">
+          {nextRedo && (
+            <button type="button" className={buttonClass()} onClick={redo} disabled={busy}>
+              <Icon name="redo" size={16} />
+              Redo “{sentenceCase(nextRedo)}”
+            </button>
+          )}
+          <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
+        </div>
       </div>
 
       {shown.length === 0 ? (
@@ -108,13 +117,14 @@ export default function HistoryPage() {
           members={members}
           now={now}
           busy={busy}
-          onUndo={() => run(() => undoLastCommand(getToken(), household.id))}
+          onUndo={undo}
         />
       )}
 
       <p className="flex items-center gap-2 text-small text-muted">
         <Icon name="info" size={16} />
-        Undo reverses the latest command on every device it changed, and removes it from the list.
+        Undo reverses the latest command on every device it changed, and removes it from the list. Redo runs it
+        again, until someone runs a new command.
       </p>
 
       <Toast {...failure} onDismiss={dismiss} />

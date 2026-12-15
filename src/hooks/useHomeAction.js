@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 
 // Runs one dashboard action at a time (acknowledge, run scene, turn off…).
 // While it runs, `busy` is true so buttons can disable. A failure becomes `failure`
-// ({ title, message, code }) for a toast; success calls `onDone` (e.g. reload the data).
+// ({ title, message, code }) for a toast (an error may carry its own `title`); success calls `onDone` (e.g. reload the data).
 
 const TITLES = {
   ACCESS_DENIED: 'Access denied',
@@ -22,7 +22,7 @@ export function useHomeAction(onDone) {
         await action()
       } catch (error) {
         setFailure({
-          title: TITLES[error.code] ?? 'That didn’t work',
+          title: error.title ?? TITLES[error.code] ?? 'That didn’t work',
           message: error.message,
           code: error.code,
         })

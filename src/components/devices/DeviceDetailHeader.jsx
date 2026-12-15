@@ -4,10 +4,11 @@ import { deviceIcon } from '../../lib/dashboard.js'
 import { KIND_LABEL } from '../../lib/devices.js'
 import Icon from '../ui/Icon.jsx'
 import { buttonClass } from '../ui/styles.js'
-import { PowerSwitch, StatusBadge } from './DeviceControls.jsx'
+import { StatusBadge } from './DeviceControls.jsx'
+import FollowControl from './FollowControl.jsx'
 
 // Device detail's breadcrumb and title row (design: Device detail): icon, name, status,
-// vendor · kind · room line, the Follow switch and (owners only) Delete with a confirm step.
+// vendor · kind · room line, the Follow control (every reading or some) and (owners only) Delete with a confirm step.
 
 const ICON_TINT = {
   FAULT: 'bg-fault-soft text-fault',
@@ -53,7 +54,7 @@ function DeleteControl({ device, busy, onDelete }) {
   )
 }
 
-export default function DeviceDetailHeader({ device, room, floor, following, canDelete, busy, onFollow, onDelete }) {
+export default function DeviceDetailHeader({ device, room, floor, subscriptions, followMetrics, canDelete, busy, onFollow, onDelete }) {
   const iconTint = ICON_TINT[device.status] ?? 'bg-accent-soft text-accent'
   return (
     <div className="flex flex-col gap-4">
@@ -74,11 +75,7 @@ export default function DeviceDetailHeader({ device, room, floor, following, can
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-10 items-center gap-2.5 rounded-input border border-border-strong bg-surface px-3.5 text-control font-semibold">
-            <Icon name="bell" size={16} />
-            <span>Follow this device</span>
-            <PowerSwitch on={following} label="Follow this device" disabled={busy} onChange={onFollow} />
-          </div>
+          <FollowControl subscriptions={subscriptions} metrics={followMetrics} busy={busy} onChange={onFollow} />
           {canDelete && <DeleteControl device={device} busy={busy} onDelete={onDelete} />}
         </div>
       </div>

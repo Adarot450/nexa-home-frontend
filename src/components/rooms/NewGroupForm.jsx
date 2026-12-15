@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { detailsToFieldErrors, toFieldErrors } from '../../schemas/api.js'
 import { groupFormSchema } from '../../schemas/rooms.js'
 import FormAlert from '../ui/FormAlert.jsx'
-import Icon from '../ui/Icon.jsx'
 import TextField from '../ui/TextField.jsx'
 import { buttonClass } from '../ui/styles.js'
+import DeviceChecklist from './DeviceChecklist.jsx'
 
 // Rooms & groups › New group: a name and the devices to put in it (at least one). Only
 // ungrouped devices can be picked (a device is in at most one group).
@@ -61,42 +61,14 @@ export default function NewGroupForm({ devices, onSubmit, onCancel }) {
         autoFocus
         error={errors.name}
       />
-      <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.deviceIds ? 'new-group-devices-error' : undefined}>
-        <legend className="mb-1.5 text-small font-semibold text-ink-2">Devices</legend>
-        {devices.length === 0 ? (
-          <p className="text-small text-muted">Every device in this room is already in a group.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {devices.map((device) => {
-              const checked = form.deviceIds.includes(device.id)
-              return (
-                <label
-                  key={device.id}
-                  className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-input border px-3 text-small font-medium has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-                    checked ? 'border-accent bg-accent-soft' : 'border-border-strong bg-surface hover:bg-surface-2'
-                  }`}
-                >
-                  <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggleDevice(device.id)} />
-                  <span
-                    className={`grid size-4.5 place-items-center rounded-[5px] border ${
-                      checked ? 'border-accent bg-accent text-accent-ink' : 'border-border-strong bg-surface'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {checked && <Icon name="check" size={12} />}
-                  </span>
-                  {device.name}
-                </label>
-              )
-            })}
-          </div>
-        )}
-        {errors.deviceIds && (
-          <p id="new-group-devices-error" className="text-xs font-medium text-fault">
-            {errors.deviceIds}
-          </p>
-        )}
-      </fieldset>
+      <DeviceChecklist
+        id="new-group-devices"
+        devices={devices}
+        selected={form.deviceIds}
+        onToggle={toggleDevice}
+        error={errors.deviceIds}
+        emptyText="Every device in this room is already in a group."
+      />
       <div className="flex gap-2">
         <button type="submit" className={buttonClass({ variant: 'primary', size: 'sm' })} disabled={saving}>
           {saving ? 'Creating…' : 'Create group'}

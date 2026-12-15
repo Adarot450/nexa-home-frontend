@@ -5,11 +5,12 @@ import TextField from '../ui/TextField.jsx'
 import { buttonClass } from '../ui/styles.js'
 
 // Inline "name it" form in a dashed box (design: Rooms & groups › New room on Floor 2).
-// Used for new floors and new rooms. `onSubmit(name)` sends the request; a rejection shows
+// Used to add floors and rooms and to rename floors, rooms and groups (`initialName` set; an
+// unchanged name just closes the form). `onSubmit(name)` sends the request; a rejection shows
 // the backend's message, or its VALIDATION_FAILED details under the field.
 
-export default function NameForm({ id, label, submitLabel, schema, onSubmit, onCancel }) {
-  const [name, setName] = useState('')
+export default function NameForm({ id, label, submitLabel, savingLabel = 'Adding…', initialName = '', schema, onSubmit, onCancel }) {
+  const [name, setName] = useState(initialName)
   const [error, setError] = useState(null)
   const [formError, setFormError] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -19,6 +20,10 @@ export default function NameForm({ id, label, submitLabel, schema, onSubmit, onC
     const result = schema.safeParse({ name })
     if (!result.success) {
       setError(toFieldErrors(result.error).name)
+      return
+    }
+    if (initialName && result.data.name === initialName) {
+      onCancel()
       return
     }
     setError(null)
@@ -47,11 +52,12 @@ export default function NameForm({ id, label, submitLabel, schema, onSubmit, onC
         onChange={(event) => setName(event.target.value)}
         maxLength={60}
         autoFocus
+        onFocus={initialName ? (event) => event.target.select() : undefined}
         error={error}
       />
       <div className="flex gap-2">
         <button type="submit" className={buttonClass({ variant: 'primary', size: 'sm' })} disabled={saving}>
-          {saving ? 'Adding…' : submitLabel}
+          {saving ? savingLabel : submitLabel}
         </button>
         <button type="button" className={buttonClass({ variant: 'ghost', size: 'sm' })} onClick={onCancel}>
           Cancel
