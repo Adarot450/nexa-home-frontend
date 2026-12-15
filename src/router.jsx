@@ -15,6 +15,7 @@ import RegisterPage from './pages/RegisterPage.jsx'
 import RoomsPage from './pages/RoomsPage.jsx'
 import RuleEditorPage from './pages/RuleEditorPage.jsx'
 import ScenesPage from './pages/ScenesPage.jsx'
+import SubscriptionsPage from './pages/SubscriptionsPage.jsx'
 import {
   redirectIfAuthenticatedLoader,
   requireAuthLoader,
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
       { path: 'alerts', element: <AlertsPage /> },
       { path: 'energy', element: <EnergyPage /> },
       { path: 'household', element: <HouseholdPage /> },
+      { path: 'subscriptions', element: <SubscriptionsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
