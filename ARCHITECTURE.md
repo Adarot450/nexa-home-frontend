@@ -24,10 +24,12 @@ src/
   router.jsx            Route table (the only place routes are declared)
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell)
-  pages/                One component per route (LoginPage, HomePage, NotFoundPage)
-  components/<area>/    Reusable UI grouped by feature area (components/auth/AuthHero)
+  pages/                One component per route (LoginPage, RegisterPage, HomePage, NotFoundPage)
+  components/ui/        Generic controls from the design's Core components (TextField, SubmitButton, FormAlert)
+  components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
+  components/<area>/    UI for one feature area (components/auth: AuthLayout, AuthHero, AuthSwitchLink, PasswordStrength)
   routes/               Route loaders and guards (authLoaders.js)
-  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js)
+  lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js)
 ```
 
@@ -35,7 +37,10 @@ Rules:
 - Pages own data fetching and state, and pass props to presentational components.
   Components under `components/` do not call the API.
 - Every API request goes through `apiRequest` in `src/lib/api.js`. No raw `fetch` in components.
-- Domain API calls are thin functions in `src/lib/` (e.g. `login`, `fetchMe` in `lib/auth.js`).
+- Domain API calls are thin functions in `src/lib/` (e.g. `login`, `register`, `fetchMe` in `lib/auth.js`).
+- Auth pages render inside `AuthLayout` (hero + card with title, subtitle, footer) and link to each
+  other with `AuthSwitchLink`, which keeps the query string so `?redirectTo=` survives the switch.
+- Generic controls go in `components/ui/` so any form can use them; don't put them in a feature folder.
 
 ## Backend contract
 
@@ -73,7 +78,7 @@ Rules:
     expired token is caught on the next navigation.
   - The `/me` result `{ user, households }` is the root loader's data. Read it with
     `useRouteLoaderData('root')`; don't copy it into global state.
-  - Public routes (`/login`, later `/register`) sit **outside** the `root` route.
+  - Public routes (`/login`, `/register`) sit **outside** the `root` route.
     `redirectIfAuthenticatedLoader` sends a signed-in user onward.
   - `redirectTo` is accepted only if it passes `redirectPathSchema` (a same-origin path
     starting with a single `/`) to prevent open redirects.
@@ -83,10 +88,13 @@ Rules:
 
 - Zod is the only validation library. Use no hand-written checks and no browser-native
   form validation: forms set `noValidate` and validate with a schema on submit.
-- Form schemas mirror the backend's Bean Validation rules (e.g. `loginFormSchema`)
+- Form schemas mirror the backend's Bean Validation rules (e.g. `loginFormSchema`, `registerFormSchema`)
   so most errors are caught before a request.
 - Form errors: `toFieldErrors(zodError)` (`src/schemas/api.js`) gives `{ field: message }`.
-  A backend `VALIDATION_FAILED` `details` map is shown the same way, under the field.
+  A backend `VALIDATION_FAILED` `details` map is shown the same way, under the field
+  (`detailsToFieldErrors`, same file).
+- The Register password strength meter (`lib/passwordStrength.js`) is guidance only;
+  the enforced rule is the schema's 6–100 characters.
 - API responses, error bodies and URL params (`redirectTo`) are all checked with schemas.
 
 ## Design system and styling
@@ -115,13 +123,15 @@ Rules:
 | Path | Access | Component |
 |---|---|---|
 | `/login` | public (signed-in users are redirected) | `LoginPage` |
+| `/register` | public (signed-in users are redirected) | `RegisterPage` |
 | `/` | private | `RootLayout` → `HomePage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Register, Households, Dashboard, Devices, Device detail, Rooms,
+The design also has Households, Dashboard, Devices, Device detail, Rooms,
 Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
-Subscriptions. None are built yet. "Create an account" links to `/register`, which
-doesn't exist yet. The design's "Forgot?" link was left out on purpose, because the
+Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
+the design's "create a household or join one by invite" step comes with the Households
+screen. The design's "Forgot?" link was left out on purpose, because the
 backend has no password reset (see Known gaps).
 
 ## Known gaps / open decisions

@@ -14,3 +14,8 @@ export function toFieldErrors(zodError) {
     Object.entries(fieldErrors).map(([field, messages]) => [field, messages?.[0]]),
   )
 }
+
+// Backend VALIDATION_FAILED `details` → { field: message }, shown like Zod errors.
+export function detailsToFieldErrors(details) {
+  return Object.fromEntries(Object.entries(details).map(([field, message]) => [field, String(message)]))
+}

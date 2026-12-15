@@ -15,6 +15,14 @@ export function login({ email, password }) {
   })
 }
 
+export function register({ name, email, password }) {
+  return apiRequest('/auth/register', {
+    method: 'POST',
+    body: { name, email, password },
+    schema: authResponseSchema,
+  })
+}
+
 export function fetchMe(token, { signal } = {}) {
   return apiRequest('/auth/me', { token, signal, schema: meResponseSchema })
 }

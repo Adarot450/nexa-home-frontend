@@ -1,3 +1,5 @@
+import LogoMark from '../brand/LogoMark.jsx'
+
 // Dark brand panel shown beside the auth forms (Login, Register).
 // The "now" card is an illustrative preview of the product, not live data.
 
@@ -6,27 +8,6 @@ const PREVIEW_STATS = [
   { value: '24.6°', label: 'living room' },
   { value: 'EGP 14', label: 'today' },
 ]
-
-function LogoMark() {
-  return (
-    <div className="grid size-7.5 flex-none place-items-center rounded-lg bg-hero-ink text-hero">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M3 11l9-7 9 7" />
-        <path d="M6 15h3l2-4 2 7 2-3h3" />
-      </svg>
-    </div>
-  )
-}
 
 function LiveDot() {
   return (
