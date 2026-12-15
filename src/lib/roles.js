@@ -5,3 +5,11 @@ export const ROLE_TINT = {
   MEMBER: 'bg-member-soft text-member',
   GUEST: 'bg-guest-soft text-guest',
 }
+
+// Household marks (initials tiles): owner households use the accent, others their role's colour.
+// Shared by the top bar's switcher and Your households.
+export const HOUSEHOLD_TINT = {
+  OWNER: 'bg-accent-soft text-accent',
+  MEMBER: 'bg-member-soft text-member',
+  GUEST: 'bg-guest-soft text-guest',
+}

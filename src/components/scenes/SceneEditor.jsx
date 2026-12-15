@@ -10,7 +10,7 @@ import { CARD, OVERLINE, buttonClass } from '../ui/styles.js'
 import StepRow from './StepRow.jsx'
 
 // Scenes › the editor card, for a saved scene or a new one (`scene` null). Steps run top to
-// bottom; Save sends every step (PUT replaces them all). The page mounts it with `key` = the
+// bottom; Save sends every step (the page saves a changed scene as a new one). The page mounts it with `key` = the
 // scene's id, so picking another scene starts from that scene's saved state. After a save the
 // page reloads; the reloaded scene then matches the form, so it no longer shows as unsaved.
 // `onSave(body)` and `onDelete()` reject with the ApiError on failure.

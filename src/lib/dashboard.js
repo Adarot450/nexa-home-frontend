@@ -35,16 +35,16 @@ const isOn = (device) => device.readings.on === true && device.status === 'ONLIN
 
 const isSwitchable = (device) => device.kind === 'LIGHT' || device.kind === 'CLIMATE'
 
-// What "Good Night" and "Turn off room/floor" switch off: lights and ACs that are on.
+// What "Good Night" switches off: lights and ACs that are on.
 export function switchableOnCount(devices) {
   return devices.filter((d) => isSwitchable(d) && isOn(d)).length
 }
 
-// The room/floor power button, mirroring the backend's area on/off rules:
-// anything on → 'off'; else lights or ACs that are switched off → 'on'; else nothing to do (null).
+// The room/floor power button, mirroring the backend's area on/off, which switch every kind of
+// device: anything on → 'off'; else anything switched off → 'on'; else nothing to do (null).
 export function areaPowerAction(devices) {
-  if (switchableOnCount(devices) > 0) return 'off'
-  if (devices.some((d) => isSwitchable(d) && d.status === 'OFF')) return 'on'
+  if (devices.some(isOn)) return 'off'
+  if (devices.some((d) => d.status === 'OFF')) return 'on'
   return null
 }
 

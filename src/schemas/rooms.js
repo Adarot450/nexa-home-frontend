@@ -13,9 +13,8 @@ export const floorFormSchema = z.object({ name: name('floor') })
 
 export const roomFormSchema = z.object({ name: name('room') })
 
-// Mirrors GroupRequest(@NotBlank name, @NotNull deviceIds, parentGroupId). '' = top level.
+// Mirrors GroupRequest(@NotBlank name, @NotEmpty deviceIds).
 export const groupFormSchema = z.object({
   name: name('group'),
-  parentGroupId: z.string(),
-  deviceIds: z.array(z.string()),
+  deviceIds: z.array(z.string()).min(1, { error: 'Pick at least one device.' }),
 })

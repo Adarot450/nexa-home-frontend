@@ -6,21 +6,12 @@ import Icon from '../ui/Icon.jsx'
 import TextField from '../ui/TextField.jsx'
 import { buttonClass } from '../ui/styles.js'
 
-// Rooms & groups › New group: a name, an optional parent group in the same room, and the
-// devices to put in it. Only ungrouped devices can be picked (a device is in at most one group).
+// Rooms & groups › New group: a name and the devices to put in it (at least one). Only
+// ungrouped devices can be picked (a device is in at most one group).
 // `onSubmit(body)` sends POST /homes/{id}/rooms/{roomId}/groups.
 
-const SELECT =
-  'h-10.5 w-full cursor-pointer rounded-input border border-border-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:ring-3 focus:ring-accent-soft focus:outline-none'
-
-function toRequest({ name, parentGroupId, deviceIds }) {
-  const body = { name, deviceIds }
-  if (parentGroupId) body.parentGroupId = parentGroupId
-  return body
-}
-
-export default function NewGroupForm({ groups, devices, onSubmit, onCancel }) {
-  const [form, setForm] = useState({ name: '', parentGroupId: '', deviceIds: [] })
+export default function NewGroupForm({ devices, onSubmit, onCancel }) {
+  const [form, setForm] = useState({ name: '', deviceIds: [] })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -42,7 +33,7 @@ export default function NewGroupForm({ groups, devices, onSubmit, onCancel }) {
     setFormError(null)
     setSaving(true)
     try {
-      await onSubmit(toRequest(result.data))
+      await onSubmit(result.data)
     } catch (error) {
       setSaving(false)
       if (error.code === 'VALIDATION_FAILED' && error.details) setErrors(detailsToFieldErrors(error.details))
@@ -61,36 +52,16 @@ export default function NewGroupForm({ groups, devices, onSubmit, onCancel }) {
         New group
       </h3>
       <FormAlert>{formError}</FormAlert>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
-          id="new-group-name"
-          label="Name"
-          value={form.name}
-          onChange={(event) => setForm((f) => ({ ...f, name: event.target.value }))}
-          maxLength={60}
-          autoFocus
-          error={errors.name}
-        />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="new-group-parent" className="text-small font-semibold text-ink-2">
-            Parent group <span className="font-medium text-muted">(optional)</span>
-          </label>
-          <select
-            id="new-group-parent"
-            value={form.parentGroupId}
-            onChange={(event) => setForm((f) => ({ ...f, parentGroupId: event.target.value }))}
-            className={SELECT}
-          >
-            <option value="">None — top level</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <fieldset className="flex flex-col gap-1.5">
+      <TextField
+        id="new-group-name"
+        label="Name"
+        value={form.name}
+        onChange={(event) => setForm((f) => ({ ...f, name: event.target.value }))}
+        maxLength={60}
+        autoFocus
+        error={errors.name}
+      />
+      <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.deviceIds ? 'new-group-devices-error' : undefined}>
         <legend className="mb-1.5 text-small font-semibold text-ink-2">Devices</legend>
         {devices.length === 0 ? (
           <p className="text-small text-muted">Every device in this room is already in a group.</p>
@@ -119,6 +90,11 @@ export default function NewGroupForm({ groups, devices, onSubmit, onCancel }) {
               )
             })}
           </div>
+        )}
+        {errors.deviceIds && (
+          <p id="new-group-devices-error" className="text-xs font-medium text-fault">
+            {errors.deviceIds}
+          </p>
         )}
       </fieldset>
       <div className="flex gap-2">

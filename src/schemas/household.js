@@ -9,13 +9,20 @@ const email = z
   .min(1, { error: 'Enter their email.' })
   .pipe(z.email({ error: 'Enter a valid email address.' }))
 
+const householdName = z
+  .string()
+  .trim()
+  .min(1, { error: 'Name the household.' })
+  .max(80, { error: 'Use 80 characters or fewer.' })
+
 // RenameHouseholdRequest(@NotBlank @Size(max=80) name)
-export const householdNameFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: 'Name the household.' })
-    .max(80, { error: 'Use 80 characters or fewer.' }),
+export const householdNameFormSchema = z.object({ name: householdName })
+
+// CreateHouseholdRequest(@NotBlank @Size(max=80) name), plus an optional first floor sent
+// afterwards as NameRequest ('' = none; 60 characters is our cap, as on Rooms & groups).
+export const createHouseholdFormSchema = z.object({
+  name: householdName,
+  firstFloor: z.string().trim().max(60, { error: 'Use 60 characters or fewer.' }),
 })
 
 // InviteMemberRequest(@NotBlank @Email email, @NotNull role)

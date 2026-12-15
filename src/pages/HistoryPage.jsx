@@ -12,7 +12,6 @@ import { useLiveEvents } from '../hooks/useHomeFeed.js'
 import { getToken } from '../lib/auth.js'
 import { undoLastCommand } from '../lib/home.js'
 import { commandsInRange, RANGES } from '../lib/history.js'
-import { devicesById } from '../lib/scenes.js'
 
 // Command history (`/history`) for the current household (design: Command history).
 // The backend's list is its undo stack, newest first: only the latest command can be undone,
@@ -35,8 +34,6 @@ export default function HistoryPage() {
   const [range, setRange] = useState('TODAY')
   // "Today" and the times are relative to when the page opened, like Device detail's history.
   const [now] = useState(() => new Date())
-  const floors = data?.floors
-  const devices = useMemo(() => (floors ? devicesById(floors) : new Map()), [floors])
   const memberList = data?.members
   const members = useMemo(() => new Map((memberList ?? []).map((m) => [m.userId, m])), [memberList])
 
@@ -109,7 +106,6 @@ export default function HistoryPage() {
           commands={shown}
           latest={data.commands[0]}
           members={members}
-          devices={devices}
           now={now}
           busy={busy}
           onUndo={() => run(() => undoLastCommand(getToken(), household.id))}

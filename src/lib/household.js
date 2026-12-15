@@ -21,6 +21,11 @@ export function saveCurrentHouseholdId(id) {
 const householdPath = (id) => `/households/${encodeURIComponent(id)}`
 const memberPath = (id, userId) => `${householdPath(id)}/members/${encodeURIComponent(userId)}`
 
+// Any signed-in user. The caller becomes its OWNER.
+export function createHousehold(token, name) {
+  return apiRequest('/households', { method: 'POST', body: { name }, token, schema: householdSummarySchema })
+}
+
 export function renameHousehold(token, householdId, name) {
   return apiRequest(householdPath(householdId), {
     method: 'PATCH',
