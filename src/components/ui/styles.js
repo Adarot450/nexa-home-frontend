@@ -15,6 +15,7 @@ const BUTTON_SIZE = {
 
 const BUTTON_VARIANT = {
   default: 'border-border-strong bg-surface text-ink hover:bg-surface-2',
+  primary: 'border-accent bg-accent text-accent-ink hover:bg-accent-hover',
   ghost: 'border-transparent bg-transparent text-ink hover:bg-surface-2',
   dark: 'border-ink bg-ink text-bg hover:bg-ink-2',
   // On the inverted Good Night card: the page background colour.

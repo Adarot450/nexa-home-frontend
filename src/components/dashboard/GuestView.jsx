@@ -1,8 +1,8 @@
 import { guestCanControl, guestSchedule } from '../../lib/dashboard.js'
+import DeviceCard from '../devices/DeviceCard.jsx'
 import Icon from '../ui/Icon.jsx'
 import RoleBadge from '../ui/RoleBadge.jsx'
 import AlertsCard from './AlertsCard.jsx'
-import GuestDeviceCard from './GuestDeviceCard.jsx'
 
 // Guest dashboard body (design: Dashboard — Guest): what the guest's access covers,
 // the rooms they can use as device cards, rooms outside their access as locked tiles,
@@ -27,7 +27,7 @@ export function GuestAccessBanner({ householdName, permissions }) {
   )
 }
 
-function RoomSection({ room, floorName, permissions, onToggle, onBrightness, busy }) {
+function RoomSection({ room, floorName, permissions, onToggle, onBrightness, onSetpoint, busy }) {
   const titleId = `guest-room-${room.id}`
   const controllable = room.devices.filter((d) => guestCanControl(permissions, d)).length
   return (
@@ -45,12 +45,13 @@ function RoomSection({ room, floorName, permissions, onToggle, onBrightness, bus
       </div>
       <div className={GRID}>
         {room.devices.map((device) => (
-          <GuestDeviceCard
+          <DeviceCard
             key={device.id}
             device={device}
             canControl={guestCanControl(permissions, device)}
             onToggle={onToggle}
             onBrightness={onBrightness}
+            onSetpoint={onSetpoint}
             busy={busy}
           />
         ))}
@@ -86,7 +87,7 @@ function LockedRooms({ rooms }) {
   )
 }
 
-export default function GuestView({ floors, permissions, openAlerts, onToggle, onBrightness, busy }) {
+export default function GuestView({ floors, permissions, openAlerts, onToggle, onBrightness, onSetpoint, busy }) {
   const rooms = floors.flatMap((floor) => floor.rooms.map((room) => ({ room, floorName: floor.name })))
   const allowed = new Set(permissions?.roomIds ?? [])
   const mine = rooms.filter(({ room }) => allowed.has(room.id))
@@ -102,6 +103,7 @@ export default function GuestView({ floors, permissions, openAlerts, onToggle, o
           permissions={permissions}
           onToggle={onToggle}
           onBrightness={onBrightness}
+          onSetpoint={onSetpoint}
           busy={busy}
         />
       ))}
