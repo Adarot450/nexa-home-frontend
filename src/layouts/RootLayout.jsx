@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { Outlet, useNavigate, useRouteLoaderData } from 'react-router'
 import Sidebar from '../components/shell/Sidebar.jsx'
 import Topbar from '../components/shell/Topbar.jsx'
+import { useHomeFeed } from '../hooks/useHomeFeed.js'
 import { clearSession } from '../lib/auth.js'
 import { pickCurrentHousehold, saveCurrentHouseholdId } from '../lib/household.js'
 import { getTheme, saveTheme } from '../lib/theme.js'
 
 // Signed-in app shell: sidebar on the left, top bar above the page content.
 // { user, households } comes from the root loader (GET /auth/me). Pages get the current
-// household with useOutletContext().household (undefined until the user has one).
+// household with useOutletContext().household (undefined until the user has one), and its
+// live events with useOutletContext().feed (listen with useLiveEvents).
 export default function RootLayout() {
   const { user, households } = useRouteLoaderData('root')
   const navigate = useNavigate()
@@ -19,6 +21,7 @@ export default function RootLayout() {
   const [selectedId, setSelectedId] = useState(null)
   const household =
     households.find((h) => h.id === selectedId) ?? pickCurrentHousehold(households)
+  const { feed, status: liveStatus } = useHomeFeed(household?.id)
 
   function selectHousehold(id) {
     saveCurrentHouseholdId(id)
@@ -56,12 +59,13 @@ export default function RootLayout() {
           theme={theme}
           onToggleTheme={toggleTheme}
           onSignOut={signOut}
+          liveStatus={household ? liveStatus : null}
         />
         <main
           id="main-content"
           className="flex w-full max-w-340 flex-col gap-6 p-6 wide:px-8 wide:pt-7 wide:pb-12"
         >
-          <Outlet context={{ household }} />
+          <Outlet context={{ household, feed, liveStatus }} />
         </main>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import AuthLayout from './layouts/AuthLayout.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
-import HomePage from './pages/HomePage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -33,7 +33,7 @@ export const router = createBrowserRouter([
     shouldRevalidate: revalidateOnPageChange,
     hydrateFallbackElement: <div className="min-h-screen bg-bg" aria-busy="true" />,
     children: [
-      { index: true, element: <HomePage /> },
+      { index: true, element: <DashboardPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -37,6 +37,35 @@ function Clock() {
   )
 }
 
+// Live connection pill (design: Top bar › connection state). Nothing while first connecting.
+function ConnectionPill({ status }) {
+  if (status === 'live') {
+    return (
+      <span
+        role="status"
+        className="hidden h-7.5 items-center gap-2 rounded-full bg-online-soft px-3 text-small font-semibold text-online sm:inline-flex"
+      >
+        <span className="relative size-2 rounded-full bg-current" aria-hidden="true">
+          <span className="absolute -inset-1 animate-live-ping rounded-full border-2 border-current" />
+        </span>
+        Live · synced
+      </span>
+    )
+  }
+  if (status === 'reconnecting') {
+    return (
+      <span
+        role="status"
+        className="hidden h-7.5 items-center gap-2 rounded-full bg-warning-soft px-3 text-small font-semibold text-warning sm:inline-flex"
+      >
+        <Icon name="refresh" size={14} />
+        Reconnecting…
+      </span>
+    )
+  }
+  return null
+}
+
 export default function Topbar({
   user,
   households,
@@ -45,6 +74,7 @@ export default function Topbar({
   theme,
   onToggleTheme,
   onSignOut,
+  liveStatus,
 }) {
   const nextTheme = theme === 'dark' ? 'light' : 'dark'
 
@@ -52,6 +82,7 @@ export default function Topbar({
     <header className="flex h-16 items-center gap-3 border-b border-border bg-surface pr-4 pl-5 wide:pr-6 wide:pl-8">
       <HouseholdMenu households={households} current={household} onSelect={onSelectHousehold} />
       <div className="min-w-0 flex-auto" />
+      <ConnectionPill status={liveStatus} />
       <Clock />
       <button
         type="button"

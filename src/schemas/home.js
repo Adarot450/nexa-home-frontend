@@ -1,0 +1,100 @@
+import { z } from 'zod'
+import { householdIdSchema } from './auth.js'
+
+// Responses the dashboard reads: floors/rooms/devices, alerts, scenes, commands,
+// energy and the household's members (for a guest's own permissions).
+// Shapes follow ../nexa-home-backend/docs/api.md and the backend DTOs.
+
+const deviceKindSchema = z.enum(['LIGHT', 'CLIMATE', 'POWER', 'SENSOR'])
+export const deviceStatusSchema = z.enum(['ONLINE', 'OFF', 'FAULT', 'OFFLINE'])
+
+// `readings` keys depend on the kind (brightness, setpoint, temperature, humidity,
+// motion, battery, on, powerW). An OFFLINE device has none.
+export const deviceSchema = z.object({
+  id: z.string(),
+  homeId: z.string(),
+  name: z.string(),
+  vendorName: z.string(),
+  kind: deviceKindSchema,
+  roomId: z.string().nullable(),
+  status: deviceStatusSchema,
+  statusMessage: z.string().nullable(),
+  powerWatts: z.number(),
+  readings: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).default({}),
+})
+
+const roomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  totalWatts: z.number(),
+  devices: z.array(deviceSchema),
+})
+
+// GET /homes/{homeId}/floors → the house tree with live watts at every level.
+export const floorsSchema = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    totalWatts: z.number(),
+    rooms: z.array(roomSchema),
+  }),
+)
+
+export const alertSchema = z.object({
+  id: z.string(),
+  deviceId: z.string().nullable(),
+  severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
+  message: z.string(),
+  createdAt: z.string(),
+  escalated: z.boolean(),
+  acknowledged: z.boolean(),
+  acknowledgedBy: z.string().nullable(),
+  resolved: z.boolean(),
+})
+export const alertsSchema = z.array(alertSchema)
+
+// GET /homes/{homeId}/scenes
+export const scenesSchema = z.array(z.object({ id: z.string(), name: z.string(), steps: z.number() }))
+
+// GET /homes/{homeId}/commands → the undo stack, newest first.
+export const commandsSchema = z.array(
+  z.object({ description: z.string(), userId: z.string(), at: z.string() }),
+)
+
+export const undoResponseSchema = z.object({ undone: z.boolean() })
+
+export const energyPolicySchema = z.object({ active: z.string(), available: z.array(z.string()) })
+
+// GET /homes/{homeId}/energy/daily?days=N → oldest first, ending today.
+export const dailyEnergySchema = z.array(
+  z.object({ date: z.string(), kwh: z.number(), costEgp: z.number() }),
+)
+
+// GET /households/{id}: `permissions` is set for guests only.
+export const householdDetailSchema = z.object({
+  id: householdIdSchema,
+  name: z.string(),
+  members: z.array(
+    z.object({
+      userId: z.string(),
+      name: z.string(),
+      role: z.enum(['OWNER', 'MEMBER', 'GUEST']),
+      permissions: z
+        .object({
+          roomIds: z.array(z.string()),
+          deviceIds: z.array(z.string()),
+          days: z.array(z.string()),
+          from: z.string().nullable(),
+          to: z.string().nullable(),
+        })
+        .nullable(),
+    }),
+  ),
+})
+
+// Pushed on /topic/homes/{homeId}/readings, about every 5 s per device.
+export const sensorReadingSchema = z.object({
+  deviceId: z.string(),
+  metric: z.string(),
+  value: z.number(),
+})
