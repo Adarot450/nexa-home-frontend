@@ -3,11 +3,14 @@ import {
   alertsSchema,
   commandsSchema,
   dailyEnergySchema,
+  deviceHistorySchema,
   deviceSchema,
   energyPolicySchema,
   floorsSchema,
   householdDetailSchema,
   scenesSchema,
+  subscriptionSchema,
+  subscriptionsSchema,
   undoResponseSchema,
   vendorCatalogSchema,
 } from '../schemas/home.js'
@@ -122,4 +125,54 @@ export function updateDeviceSettings(token, deviceId, settings) {
     token,
     schema: deviceSchema,
   })
+}
+
+// Device detail. Any member: history and follow/unfollow (subscriptions are the caller's own).
+export function fetchDeviceHistory(token, deviceId, limit, { signal } = {}) {
+  return apiRequest(`${device(deviceId)}/history?limit=${limit}`, { token, signal, schema: deviceHistorySchema })
+}
+
+export function fetchSubscriptions(token, { signal } = {}) {
+  return apiRequest('/subscriptions', { token, signal, schema: subscriptionsSchema })
+}
+
+// No metric: follow every metric of the device.
+export function followDevice(token, deviceId) {
+  return apiRequest('/subscriptions', { method: 'POST', body: { deviceId }, token, schema: subscriptionSchema })
+}
+
+export function unfollow(token, subscriptionId) {
+  return apiRequest(`/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'DELETE', token })
+}
+
+// OWNER only.
+export function deleteDevice(token, deviceId) {
+  return apiRequest(device(deviceId), { method: 'DELETE', token })
+}
+
+// Demo tools, OWNER or MEMBER. Each change is pushed live and may raise an alert.
+export function simulateReading(token, deviceId, metric, value) {
+  return apiRequest(`${device(deviceId)}/readings`, {
+    method: 'POST',
+    body: { metric, value },
+    token,
+    schema: deviceSchema,
+  })
+}
+
+export function forceFault(token, deviceId, reason) {
+  return apiRequest(`${device(deviceId)}/fault`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
+    token,
+    schema: deviceSchema,
+  })
+}
+
+export function setDeviceOffline(token, deviceId) {
+  return apiRequest(`${device(deviceId)}/offline`, { method: 'POST', token, schema: deviceSchema })
+}
+
+export function reconnectDevice(token, deviceId) {
+  return apiRequest(`${device(deviceId)}/reconnect`, { method: 'POST', token, schema: deviceSchema })
 }

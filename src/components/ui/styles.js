@@ -20,6 +20,9 @@ const BUTTON_VARIANT = {
   dark: 'border-ink bg-ink text-bg hover:bg-ink-2',
   // On the inverted Good Night card: the page background colour.
   inverse: 'border-bg bg-bg text-ink hover:bg-surface-2',
+  // Destructive actions (Delete, Force fault) and their confirm button.
+  danger: 'border-border-strong bg-surface text-fault hover:bg-fault-soft',
+  dangerSolid: 'border-critical bg-critical text-on-critical hover:bg-critical/90',
   // On the critical banner.
   onCritical: 'border-on-critical/35 bg-on-critical/15 text-on-critical hover:bg-on-critical/25',
   onCriticalSolid: 'border-on-critical bg-on-critical text-critical hover:bg-on-critical/90',

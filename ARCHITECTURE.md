@@ -25,7 +25,8 @@ src/
   router.jsx            Route table (the only place routes are declared)
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
-  pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, NotFoundPage)
+  pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
+                        NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
                         Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
@@ -34,14 +35,17 @@ src/
   components/brand/     Brand marks (LogoMark), shared by the auth hero and, later, the app shell
   components/<area>/    UI for one feature area (components/auth: AuthCard, AuthHero, AuthSwitchLink, PasswordStrength;
                         components/dashboard: the dashboard's sections; components/devices: DeviceCard and its
-                        controls, used by the devices page and the guest dashboard, filters, Add device modal)
+                        controls, used by the devices page and the guest dashboard, filters, Add device modal,
+                        and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
+                        StatusHistory, DeviceInfoCard, DemoTools)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
-                        devices.js (pure filter/grouping helpers for the devices page),
+                        devices.js (pure filter/grouping helpers for the devices page, and Device detail's stats,
+                        status-history text and dates),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js)
@@ -186,9 +190,10 @@ Rules:
 | `/register` | public (signed-in users are redirected) | `AuthLayout` → `RegisterPage` |
 | `/` | private | `RootLayout` → `DashboardPage` |
 | `/devices` | private | `RootLayout` → `DevicesPage` |
+| `/devices/:deviceId` | private | `RootLayout` → `DeviceDetailPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
-The design also has Households, Device detail, Rooms,
+The design also has Households, Rooms,
 Scenes, History, Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
@@ -251,13 +256,40 @@ backend has no password reset (see Known gaps).
 - `DeviceCard` (also used by the guest dashboard): lights get power + brightness, ACs power + a
   setpoint stepper (16–30 °C, 0.5° steps), plugs live watts, sensors readings. FAULT shows the
   reason with a red border; OFFLINE is dashed and greyed. A guest's devices outside their access are
-  read-only with a lock line. Device names link to `/devices/:id` (Device detail, not built yet).
+  read-only with a lock line. Device names link to `/devices/:id` (Device detail).
 - Add device (owners/members): a native `<dialog>` with vendor → kind (kinds the vendor doesn't
   make are disabled, from `/vendors`) → name, room and optional rated load (sent as `ratedWatts`
   for lights, `loadWatts` for plugs; the backend takes no load for ACs or sensors).
   Validated with `addDeviceFormSchema`; backend `VALIDATION_FAILED` details show under the fields.
 - Left out on purpose (no data): the plug sparklines (no power-history endpoint), "updated
   10 s ago" times and "fault since" times (not in `DeviceDto`).
+
+## Device detail (`/devices/:deviceId`)
+
+- Built from the design's *Device detail* artboard. The `:deviceId` param is checked with
+  `deviceIdParamSchema`. Data: `useDeviceDetailData` loads `/floors` (the device is looked up in the
+  current household's tree, so it comes with its room and floor and stays live via `useLiveFloors`),
+  `GET /subscriptions` (the user's own, for Follow) and, for guests, `GET /households/{id}`. The
+  status history (`GET /devices/{id}/history`, last 20) is only requested once the device is found
+  in this household; an unknown or foreign id shows "Device not found".
+- `useHouseholdData` takes an optional `resourceId` (here the device id) that is part of its key and
+  is passed to `load`.
+- Header: breadcrumb, status, Follow switch (any member: `POST /subscriptions` with no metric, so
+  every metric; off deletes the device's subscriptions) and, for owners, Delete with an inline
+  confirm step, then back to `/devices`.
+- Stat tiles come from what the device reports (`deviceStats`): temperature, humidity, motion,
+  battery, brightness, and power draw with its share of the room's load. Controls (not for sensors):
+  power, plus brightness or setpoint; disabled with the reason while FAULT/OFFLINE or for a guest
+  without access. A FAULT device that is on can still be switched off.
+- Demo tools (owners and members): simulate a reading (only metrics the device reports), force a
+  fault (optional reason, max 120), set offline, reconnect. Validated with
+  `simulateReadingFormSchema` / `faultFormSchema`. All actions go through `useHomeAction`.
+- A pushed status change for this device refetches the history.
+- Left out on purpose (no data): the live readings chart and range tabs (no reading-history
+  endpoint), "Today kWh / cost / running time" (no per-device energy), "from <probe> · 10 s ago",
+  the comfort-policy hint and "cooling toward setpoint" progress, groups, followers, rated load,
+  the Details Edit button (no rename/move endpoint), and who or what caused each status change
+  (not in the history DTO).
 
 ## Known gaps / open decisions
 
