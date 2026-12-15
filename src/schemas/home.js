@@ -84,7 +84,12 @@ export const scenesSchema = z.array(sceneSchema)
 
 // GET /homes/{homeId}/commands → the undo stack, newest first.
 export const commandsSchema = z.array(
-  z.object({ description: z.string(), userId: z.string(), at: z.string() }),
+  z.object({
+    description: z.string(),
+    userId: z.string(),
+    at: z.string(),
+    deviceIds: z.array(z.string()).default([]),
+  }),
 )
 
 export const undoResponseSchema = z.object({ undone: z.boolean() })

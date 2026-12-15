@@ -111,7 +111,7 @@ export default function ScenesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] leading-tight font-[650] tracking-[-0.015em]">Scenes</h1>
-          <p className="text-muted">Run several commands at once. Every run can be undone from the dashboard.</p>
+          <p className="text-muted">Run several commands at once. Every run can be undone from the dashboard or Command history.</p>
         </div>
         <button type="button" className={buttonClass({ variant: 'primary' })} onClick={() => setSelectedId(NEW)}>
           <Icon name="plus" size={16} />

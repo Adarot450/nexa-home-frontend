@@ -26,9 +26,9 @@ src/
   index.css             Tailwind import + design tokens (light/dark)
   layouts/              Route layout shells (RootLayout = signed-in app shell, AuthLayout = public auth screens)
   pages/                One component per route (LoginPage, RegisterPage, DashboardPage, DevicesPage, DeviceDetailPage,
-                        RoomsPage, ScenesPage, NotFoundPage)
+                        RoomsPage, ScenesPage, HistoryPage, NotFoundPage)
   components/ui/        Generic controls from the design's Core components (TextField, PasswordField, SubmitButton, FormAlert,
-                        Icon, Avatar, RoleBadge, SeverityBadge, Toast) and styles.js (shared CARD / OVERLINE /
+                        Icon, Avatar, RoleBadge, SeverityBadge, Toast, Segmented) and styles.js (shared CARD / OVERLINE /
                         buttonClass() class strings, so a <Link> and a <button> can look the same)
   components/shell/     The signed-in app shell's parts: Sidebar, Topbar, HouseholdMenu, AccountMenu
                         (used by RootLayout)
@@ -38,10 +38,11 @@ src/
                         controls, used by the devices page and the guest dashboard, filters, Add device modal,
                         and Device detail's sections: DeviceDetailHeader, DeviceStats, DeviceControlPanel,
                         StatusHistory, DeviceInfoCard, DemoTools; components/rooms: FloorTree, RoomGroups,
-                        GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow)
+                        GroupNode, NewGroupForm, NameForm; components/scenes: SceneList, SceneEditor, StepRow;
+                        components/history: CommandTable)
   routes/               Route loaders and guards (authLoaders.js)
   hooks/                Shared React hooks (useDismiss.js, useHouseholdData.js + useDashboardData.js /
-                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
+                        useDevicesData.js / useDeviceDetailData.js / useRoomsData.js / useScenesData.js / useHistoryData.js, useHomeAction.js, useHomeFeed.js, useLiveFloors.js)
   lib/                  Non-UI modules: API client (api.js), auth/session (auth.js), home.js (per-home API calls:
                         floors, alerts, scenes, commands, energy, device actions), dashboard.js (pure helpers
                         that turn API data into what the dashboard shows), liveFeed.js (STOMP connection),
@@ -49,6 +50,7 @@ src/
                         status-history text and dates), rooms.js (pure helpers for Rooms & groups: picked room,
                         group tree, ungrouped devices, counts), scenes.js (pure helpers for the scene step editor:
                         actions per device kind, API step ↔ editor step, skip warnings),
+                        history.js (pure helpers for Command history: range filter, command titles and icons, times),
                         liveUpdates.js (pure merges of live pushes into REST data), theme.js, household.js, roles.js,
                         initials.js, passwordStrength.js
   schemas/              Zod schemas, grouped by domain (auth.js, api.js, theme.js, home.js, devices.js, rooms.js, scenes.js)
@@ -76,8 +78,9 @@ Rules:
   between sections. Pages render their sections directly; they don't add their own outer padding.
 - Nav links use `NavLink`, so the active item comes from the URL. Routes for most items don't exist
   yet; they show `NotFoundPage` inside the shell until built.
-- Role rules in the sidebar: a GUEST doesn't see Energy / Household and sees Scenes / Automations
-  locked. With no household yet, nothing is hidden or locked.
+- Role rules in the sidebar: a GUEST doesn't see Scenes, Automations, Energy, Household or Command
+  history (no locked items; the backend refuses guests on all of them). With no household yet,
+  nothing is hidden.
 - **Current household:** the top bar's household chip (`HouseholdMenu`) opens a "Switch household"
   popover listing every household from `/me` (name, member count, role, a check on the current one)
   and a "Create household" link to `/households` (not built yet). Picking one makes it current.
@@ -196,10 +199,11 @@ Rules:
 | `/devices/:deviceId` | private | `RootLayout` → `DeviceDetailPage` |
 | `/rooms` | private | `RootLayout` → `RoomsPage` |
 | `/scenes` | private | `RootLayout` → `ScenesPage` |
+| `/history` | private | `RootLayout` → `HistoryPage` |
 | `*` | private | `RootLayout` → `NotFoundPage` |
 
 The design also has Households,
-History, Automations, Rule editor, Alerts, Energy, Household settings and
+Automations, Rule editor, Alerts, Energy, Household settings and
 Subscriptions. None are built yet. After sign-up the user goes to `/` (or `?redirectTo=`);
 the design's "create a household or join one by invite" step comes with the Households
 screen. The design's "Forgot?" link was left out on purpose, because the
@@ -323,7 +327,7 @@ backend has no password reset (see Known gaps).
 - Built from the design's *Scenes + step builder* artboard. Data: `useScenesData` loads `/scenes`
   and `/floors` in parallel (the floors feed the device picker; live pushes via `useLiveFloors`
   keep the skip warnings current). Owners and members only: guests get a short "Scenes are for
-  owners and members" message, matching the sidebar's lock, and nothing is loaded for them.
+  owners and members" message (for a direct link; the sidebar hides Scenes from them), and nothing is loaded for them.
 - Left: the saved scenes (pick one to edit; Run on each) and the built-in Good Night
   (`POST /scenes/good-night`, not editable). Right: the editor for the picked scene (page state,
   defaults to the first scene) or a new one (New scene; with no scenes the new form shows).
@@ -343,11 +347,38 @@ backend has no password reset (see Known gaps).
   before saving.
 - Steps reorder with Move up / Move down buttons instead of the design's drag handle (keyboard
   accessible, no drag-and-drop library).
-- Left out on purpose (no data): "last run" times, per-scene icons (one generic icon), and the
-  design's "undo from Command history" (that page isn't built; the subtitle points to the
-  dashboard's Undo instead).
+- Left out on purpose (no data): "last run" times and per-scene icons (one generic icon).
+
+## Command history (`/history`)
+
+- Built from the design's *Command history* artboard. Data: `useHistoryData` loads
+  `GET /homes/{id}/commands`, `/floors` (device names) and `GET /households/{id}` (member names
+  and roles) in parallel. Owners and members only: the endpoint is 403 for guests, so they get a
+  short message and nothing is loaded.
+- **The list is the backend's undo stack** (`CommandInvoker`), newest first, each item
+  `{ description, userId, at, deviceIds }` (`deviceIds` added to `commandsSchema`). Only the top
+  command has Undo (`POST /homes/{id}/undo`); an undone command is popped, so it leaves the list.
+- Range tabs (Today / 7 days / 30 days) filter the loaded list on the client by `at`; they're page
+  state, not in the URL. Times are today's `HH:MM:SS`, else "Yesterday 00:58" / "Sun 13 Dec, 11:20".
+- The DTO has no command kind, so `describeCommand` reads it from the description's wording
+  (the backend's `describe()` texts): Good Night, `<NAME> policy`, `apply settings {…} to <device>`,
+  `turn on/off …` (devices and areas); anything else is shown as a scene.
+- "Who" maps `userId` to the member (a GUEST badge for guests' own commands, "Former member" if they
+  left). "Devices affected" shows up to three names (two chips and "+1"), else a count; a deleted
+  device shows as "Removed device".
+- No push says a command ran, so a device push or a reconnect refetches the list.
+- `Segmented` (the design's segmented control) moved from the devices filter bar to `components/ui`.
+- Left out on purpose (no data): the design's UNDONE rows ("Undone by Mona at 14:02"), automation
+  rows (rules act on devices directly, not through the undo stack), per-row detail lines
+  (e.g. "AC setpoints to 22 °C", "3 steps") and the "you'll be asked before it's overwritten"
+  conflict prompt (the backend doesn't detect conflicts).
 
 ## Known gaps / open decisions
+
+- **Command history is in memory (backend):** `CommandInvoker` keeps each home's stack in a
+  `HashMap`, so the history and Undo are lost when the backend restarts, and the 7/30-day ranges
+  only reach back to the last restart. A persisted command log would fix both.
+
 
 - **Rooms & groups contract:** `../nexa-home-backend/docs/api.md` still marks the M3 rooms/groups
   section _TODO_. The page is built against `TopologyApiController` / `TopologyDtos` as they are.
