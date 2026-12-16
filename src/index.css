@@ -53,6 +53,7 @@
 }
 
 .dark {
+  color-scheme: dark; /* native controls: time picker icon, scrollbars */
   --bg: #0c0f13;
   --surface: #141920;
   --surface-2: #1b2129;
