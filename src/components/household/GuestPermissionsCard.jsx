@@ -18,7 +18,7 @@ const PILL =
   'inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-small font-semibold has-focus-visible:outline-2 has-focus-visible:outline-accent'
 const BOX = 'size-4 flex-none cursor-pointer accent-accent'
 const TIME =
-  'h-10 w-28 rounded-input border bg-surface px-3 text-control text-ink tabular-nums focus:ring-3 focus:outline-none'
+  'h-10 w-36 rounded-input border bg-surface px-3 text-control text-ink tabular-nums focus:ring-3 focus:outline-none'
 
 function toggle(list, value) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]

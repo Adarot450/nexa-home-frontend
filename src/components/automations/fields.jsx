@@ -35,7 +35,7 @@ export function TimeInput({ value, label, invalid, onChange }) {
       onChange={(event) => onChange(event.target.value)}
       aria-label={label}
       aria-invalid={invalid}
-      className={`${CONTROL} w-28 tabular-nums ${invalid ? bad : ok}`}
+      className={`${CONTROL} w-32 tabular-nums ${invalid ? bad : ok}`}
     />
   )
 }
